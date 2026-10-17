@@ -16,9 +16,12 @@ class LocalDB {
     this._firebaseUrlKey = 'kakeibo_firebase_url';
   }
 
+  // デフォルトのFirebase Realtime Database URL
+  static DEFAULT_FIREBASE_URL = 'https://ayumi-keigo-kakeibo-default-rtdb.asia-southeast1.firebasedatabase.app';
+
   // Firebase URL
   getFirebaseUrl() {
-    return localStorage.getItem(this._firebaseUrlKey) || '';
+    return localStorage.getItem(this._firebaseUrlKey) || LocalDB.DEFAULT_FIREBASE_URL;
   }
 
   setFirebaseUrl(url) {
@@ -31,18 +34,38 @@ class LocalDB {
     return !!this.getFirebaseUrl();
   }
 
+  // 認証トークンの取得
+  async getIdToken() {
+    try {
+      if (typeof firebase !== 'undefined' && firebase.auth) {
+        const user = firebase.auth().currentUser;
+        if (user) {
+          return await user.getIdToken();
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to get auth token:', e);
+    }
+    return null;
+  }
+
   // ---- Firebase REST API ----
   async _firebaseFetch(path, options = {}) {
     const baseUrl = this.getFirebaseUrl();
     if (!baseUrl) throw new Error('Firebase URL not configured');
 
-    const url = `${baseUrl}/${path}.json`;
+    const token = await this.getIdToken();
+    const authParam = token ? `?auth=${encodeURIComponent(token)}` : '';
+    const url = `${baseUrl}/${path}.json${authParam}`;
     const response = await fetch(url, {
       ...options,
       headers: { 'Content-Type': 'application/json', ...options.headers }
     });
 
     if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        throw new Error('認証エラー: ログインが必要です');
+      }
       throw new Error(`Firebase error: ${response.status} ${response.statusText}`);
     }
     return response.json();

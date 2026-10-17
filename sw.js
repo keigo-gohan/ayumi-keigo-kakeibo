@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kakeibo-couple-v2';
+const CACHE_NAME = 'kakeibo-couple-v3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -34,9 +34,16 @@ self.addEventListener('activate', (event) => {
 
 // Fetch: network first, fallback to cache
 self.addEventListener('fetch', (event) => {
-  // Skip non-GET and Firebase API requests (always go to network)
+  // Skip non-GET and Firebase/Google API requests (always go to network)
   const url = event.request.url;
-  if (event.request.method !== 'GET' || url.includes('firebaseio.com') || url.includes('firebasedatabase.app')) {
+  if (
+    event.request.method !== 'GET' ||
+    url.includes('firebaseio.com') ||
+    url.includes('firebasedatabase.app') ||
+    url.includes('identitytoolkit') ||
+    url.includes('securetoken.googleapis.com') ||
+    url.includes('gstatic.com/firebasejs')
+  ) {
     return;
   }
 

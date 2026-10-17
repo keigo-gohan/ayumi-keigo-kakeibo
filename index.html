@@ -19,6 +19,24 @@
   <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet">
 
   <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <!-- Firebase SDK (v10 compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCMCYhfFBfWRCudGzzOqlS3lIw6W3snDRw",
+      authDomain: "ayumi-keigo-kakeibo.firebaseapp.com",
+      databaseURL: "https://ayumi-keigo-kakeibo-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "ayumi-keigo-kakeibo",
+      storageBucket: "ayumi-keigo-kakeibo.firebasestorage.app",
+      messagingSenderId: "521066970353",
+      appId: "1:521066970353:web:0c967c0ef36f188e913d50",
+      measurementId: "G-1EN4R2NT55"
+    };
+    if (typeof firebase !== 'undefined' && !firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
+  </script>
   <script src="./db.js"></script>
   <script src="./import_data.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -690,12 +708,44 @@
         <details class="settings">
           <summary>データ同期（Firebase）</summary>
           <div class="form" style="border: none; margin: 0; padding: 0">
-            <input id="firebase-url" class="field" type="text" v-model="firebaseUrl" placeholder="Firebase Realtime DB URL" style="font-size: 12px">
-            <div class="btn-row">
-              <button type="button" class="btn sub" @click="saveFirebaseUrl">URL保存</button>
-              <button type="button" class="btn sub" @click="uploadDataToFirebase">アップロード</button>
+            <!-- ログイン済みの場合 -->
+            <div v-if="authUser" style="display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <span style="font-size: 13px; color: var(--usable); font-weight: 500;">🔒 ログイン中（保護されています）</span>
+                <button type="button" class="btn sub" style="padding: 4px 10px; font-size: 11px;" @click="handleLogout">ログアウト</button>
+              </div>
+              <p style="font-size: 12px; color: var(--sub); margin: 0; word-break: break-all;">
+                アカウント: {{ authUser.email }}
+              </p>
+              <div class="btn-row" style="margin-top: 4px;">
+                <button type="button" class="btn sub" @click="syncDataFromFirebase">最新データ取得</button>
+                <button type="button" class="btn sub" @click="uploadDataToFirebase">全データアップロード</button>
+              </div>
+              <p class="note">{{ firebaseStatus }}</p>
             </div>
-            <p class="note">{{ firebaseStatus }}</p>
+
+            <!-- 未ログインの場合 -->
+            <div v-else style="display: flex; flex-direction: column; gap: 8px;">
+              <p style="font-size: 12px; color: var(--ayumi); margin: 0 0 4px 0;">
+                🔒 夫婦共通のアカウントでログインすると安全に同期されます
+              </p>
+              <input class="field" type="email" v-model="authEmail" placeholder="メールアドレス" style="font-size: 13px">
+              <input class="field" type="password" v-model="authPassword" placeholder="パスワード" style="font-size: 13px" @keyup.enter="handleLogin">
+              <div v-if="authError" style="font-size: 12px; color: var(--expense); margin: -2px 0 2px 0;">{{ authError }}</div>
+              <button type="button" class="btn main" :disabled="isAuthLoading" @click="handleLogin" style="width: 100%; margin-top: 2px;">
+                {{ isAuthLoading ? 'ログイン中…' : 'ログイン' }}
+              </button>
+              <p class="note">{{ firebaseStatus }}</p>
+            </div>
+
+            <!-- 高度な設定 (DB URL) -->
+            <details style="margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11px;">
+              <summary style="cursor: pointer; color: var(--sub);">高度な設定 (DB URL)</summary>
+              <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+                <input id="firebase-url" class="field" type="text" v-model="firebaseUrl" placeholder="Firebase Realtime DB URL" style="font-size: 11px">
+                <button type="button" class="btn sub" style="padding: 4px 8px; font-size: 11px;" @click="saveFirebaseUrl">URL保存</button>
+              </div>
+            </details>
           </div>
         </details>
       </section>
@@ -767,9 +817,14 @@
         const currentTemplateTab = ref('expense');
         const showAddTempForm = ref(false);
 
-        // Firebase同期
+        // Firebase同期・認証
         const firebaseUrl = ref(db.getFirebaseUrl());
-        const firebaseStatus = ref(db.isFirebaseConfigured() ? '接続済み' : '未設定（この端末のみ）');
+        const firebaseStatus = ref('接続状況を確認中…');
+        const authUser = ref(null);
+        const authEmail = ref('');
+        const authPassword = ref('');
+        const authError = ref('');
+        const isAuthLoading = ref(false);
 
         const newItem = ref({ type: 'expense', category: '共用費', title: '', amount: null, payer: '共通' });
         const newCarryover = ref({ title: '', amount: null, payer: '使用可' });
@@ -1240,14 +1295,78 @@
           templateItems.value = templateItems.value.filter(t => t.id !== id);
         };
 
+        // Firebase Auth 状態監視
+        if (typeof firebase !== 'undefined' && firebase.auth) {
+          firebase.auth().onAuthStateChanged(async (user) => {
+            authUser.value = user;
+            if (user) {
+              firebaseStatus.value = '安全に接続されています';
+              // ログイン状態になったら最新データを取得
+              await fetchMonthData();
+            } else {
+              firebaseStatus.value = '未ログイン（この端末のローカルデータのみ）';
+            }
+          });
+        }
+
+        const handleLogin = async () => {
+          authError.value = '';
+          if (!authEmail.value.trim() || !authPassword.value) {
+            authError.value = 'メールアドレスとパスワードを入力してください';
+            return;
+          }
+          isAuthLoading.value = true;
+          try {
+            await firebase.auth().signInWithEmailAndPassword(authEmail.value.trim(), authPassword.value);
+            authPassword.value = '';
+            firebaseStatus.value = 'ログインしました！';
+          } catch (e) {
+            console.error('Login error:', e);
+            let msg = 'ログインに失敗しました';
+            if (e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/user-not-found') {
+              msg = 'メールアドレスまたはパスワードが正しくありません';
+            } else if (e.code === 'auth/invalid-email') {
+              msg = 'メールアドレスの形式が正しくありません';
+            } else if (e.code === 'auth/too-many-requests') {
+              msg = '試行回数が多すぎます。少し待ってからお試しください';
+            } else {
+              msg = `ログインエラー: ${e.message}`;
+            }
+            authError.value = msg;
+          } finally {
+            isAuthLoading.value = false;
+          }
+        };
+
+        const handleLogout = async () => {
+          if (!confirm('ログアウトしますか？')) return;
+          try {
+            await firebase.auth().signOut();
+            firebaseStatus.value = 'ログアウトしました';
+          } catch (e) {
+            alert('ログアウト失敗: ' + e.message);
+          }
+        };
+
+        const syncDataFromFirebase = async () => {
+          try {
+            firebaseStatus.value = '最新データ取得中…';
+            await fetchMonthData();
+            firebaseStatus.value = '最新データを同期しました！';
+          } catch (e) {
+            firebaseStatus.value = '同期エラー: ' + e.message;
+          }
+        };
+
         // Firebase設定
         const saveFirebaseUrl = () => {
           if (firebaseUrl.value) {
             db.setFirebaseUrl(firebaseUrl.value);
-            firebaseStatus.value = 'URLを保存しました。同期が有効です。';
+            firebaseStatus.value = 'URLを保存しました。';
           } else {
             localStorage.removeItem('kakeibo_firebase_url');
-            firebaseStatus.value = '未設定（この端末のみ）';
+            firebaseUrl.value = db.getFirebaseUrl();
+            firebaseStatus.value = 'デフォルトURLに戻しました。';
           }
         };
 
@@ -1279,7 +1398,8 @@
           saveTemplateItem, addTemplateItem, deleteTemplateItem, saveSettings,
           currentTemplateTab, showAddTempForm, templateIncomeItems, templateExpenseItems, toggleTemplatePayer,
           trendChartRef, donutChartRef,
-          firebaseUrl, firebaseStatus, saveFirebaseUrl, uploadDataToFirebase
+          firebaseUrl, firebaseStatus, saveFirebaseUrl, uploadDataToFirebase,
+          authUser, authEmail, authPassword, authError, isAuthLoading, handleLogin, handleLogout, syncDataFromFirebase
         };
       }
     }).mount('#app');
