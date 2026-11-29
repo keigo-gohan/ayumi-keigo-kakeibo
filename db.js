@@ -75,13 +75,14 @@ class LocalDB {
     try {
       const data = await this._firebaseFetch('records');
       if (!data) return [];
-      // Firebaseはオブジェクト形式で返すので配列に変換
-      const records = Object.values(data);
+      // Firebaseはオブジェクトまたはスパース配列で返すためnull要素を除外して配列化
+      const records = Object.values(data).filter(r => r && typeof r === 'object');
       // localStorageキャッシュを更新
       this._saveLocal(records);
       return records;
     } catch (e) {
       console.warn('Firebase read failed, using local cache:', e.message);
+      this.lastError = e.message;
       return this._loadLocal();
     }
   }
@@ -92,16 +93,20 @@ class LocalDB {
         method: 'PUT',
         body: JSON.stringify(record)
       });
+      this.lastError = null;
     } catch (e) {
       console.warn('Firebase write failed:', e.message);
+      this.lastError = e.message;
     }
   }
 
   async _firebaseDelete(id) {
     try {
       await this._firebaseFetch(`records/${id}`, { method: 'DELETE' });
+      this.lastError = null;
     } catch (e) {
       console.warn('Firebase delete failed:', e.message);
+      this.lastError = e.message;
     }
   }
 
@@ -171,8 +176,19 @@ class LocalDB {
       body: JSON.stringify(obj)
     });
 
-    const maxId = records.reduce((max, r) => Math.max(max, r.id || 0), 0);
+    const maxId = records.reduce((max, r) => Math.max(max, Number(r.id) || 0), 0);
     await this._firebaseSetNextId(maxId + 1);
+  }
+
+  getLocalRecords() {
+    return this._loadLocal();
+  }
+
+  async fetchAll() {
+    if (this.isFirebaseConfigured()) {
+      return await this._firebaseGetAll();
+    }
+    return this._loadLocal();
   }
 }
 
@@ -184,11 +200,13 @@ class QueryBuilder {
     this._updateData = null;
     this._filters = [];
     this._negFilters = [];
+    this._inFilters = [];
+    this._prefixFilters = [];
     this._selectAfterInsert = false;
   }
 
   select(columns) {
-    if (this._operation === 'insert') {
+    if (this._operation === 'insert' || this._operation === 'update') {
       this._selectAfterInsert = true;
       return this;
     }
@@ -223,12 +241,29 @@ class QueryBuilder {
     return this;
   }
 
+  in(field, values) {
+    this._inFilters.push({ field, values: values.map(String) });
+    return this;
+  }
+
+  startsWith(field, prefix) {
+    this._prefixFilters.push({ field, prefix: String(prefix) });
+    return this;
+  }
+
   _matchesFilters(record) {
+    if (!record || typeof record !== 'object') return false;
     for (const f of this._filters) {
       if (String(record[f.field]) !== String(f.value)) return false;
     }
     for (const f of this._negFilters) {
       if (String(record[f.field]) === String(f.value)) return false;
+    }
+    for (const f of this._inFilters) {
+      if (!f.values.includes(String(record[f.field]))) return false;
+    }
+    for (const f of this._prefixFilters) {
+      if (!String(record[f.field] || '').startsWith(f.prefix)) return false;
     }
     return true;
   }
@@ -272,27 +307,29 @@ class QueryBuilder {
   }
 
   async _execInsert(useFirebase) {
-    const newRecords = [];
-    let nextId;
+    const local = this._db._loadLocal();
+    const maxLocalId = local.reduce((max, r) => Math.max(max, Number(r && r.id) || 0), 0);
 
+    let nextId;
     if (useFirebase) {
       nextId = await this._db._firebaseGetNextId();
     } else {
       nextId = this._db._getLocalNextId();
     }
+    nextId = Math.max(Number(nextId) || 600, maxLocalId + 1);
 
+    const newRecords = [];
     for (const item of this._insertData) {
       const newRecord = {
         ...item,
         id: nextId,
-        created_at: new Date().toISOString()
+        created_at: item.created_at || new Date().toISOString()
       };
       newRecords.push(newRecord);
       nextId++;
     }
 
     // ローカルキャッシュ更新
-    const local = this._db._loadLocal();
     local.push(...newRecords);
     this._db._saveLocal(local);
     this._db._setLocalNextId(nextId);
@@ -312,9 +349,10 @@ class QueryBuilder {
   }
 
   async _execUpdate(useFirebase) {
-    const records = useFirebase
-      ? await this._db._firebaseGetAll()
-      : this._db._loadLocal();
+    let records = this._db._loadLocal();
+    if (records.length === 0 && useFirebase) {
+      records = await this._db._firebaseGetAll();
+    }
 
     const updatedRecords = [];
     for (let i = 0; i < records.length; i++) {
@@ -334,13 +372,17 @@ class QueryBuilder {
       }
     }
 
+    if (this._selectAfterInsert) {
+      return { data: updatedRecords, error: null };
+    }
     return { data: null, error: null };
   }
 
   async _execDelete(useFirebase) {
-    const records = useFirebase
-      ? await this._db._firebaseGetAll()
-      : this._db._loadLocal();
+    let records = this._db._loadLocal();
+    if (records.length === 0 && useFirebase) {
+      records = await this._db._firebaseGetAll();
+    }
 
     const toDelete = records.filter(r => this._matchesFilters(r));
     const remaining = records.filter(r => !this._matchesFilters(r));

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ふたり月次収支</title>
-  <meta name="description" content="ふたりの月次収支と貯金の推移を記録する家計ノート">
-  <meta name="theme-color" content="#1f1d1b">
+  <title>ふたりの家計ノート</title>
+  <meta name="description" content="ふたりの月次収支と貯金を記録する家計ノート">
+  <meta name="theme-color" content="#191816">
 
   <!-- PWA -->
   <link rel="manifest" href="./manifest.json">
@@ -16,7 +16,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
 
   <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
   <!-- Firebase SDK (v10 compat) -->
@@ -41,298 +41,849 @@
   <script src="./import_data.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script>
-    // 描画前にテーマを適用（ちらつき防止）
     (function () {
       var t = localStorage.getItem('kakeibo_theme') || 'dark';
       document.documentElement.setAttribute('data-theme', t);
       var m = document.querySelector('meta[name="theme-color"]');
-      if (m) m.setAttribute('content', t === 'light' ? '#efe6d6' : '#1f1d1b');
+      if (m) m.setAttribute('content', t === 'light' ? '#f5f0e6' : '#191816');
     })();
   </script>
 
   <style>
     :root {
-      --bg: #1f1d1b;
-      --card: #2a2725;
-      --card-2: #322e2b;
-      --line: #3d3834;
-      --text: #e8e0d4;
-      --sub: #9b9089;
-      --faint: #6f6660;
-      --ayumi: #fbbf24;
-      --keigo: #67e8f9;
-      --ayumi-ink: #fbbf24;
-      --keigo-ink: #67e8f9;
+      --bg: #191816;
+      --surface: #22201d;
+      --surface-2: #2a2724;
+      --line: #36322e;
+      --line-soft: #292623;
+      --text: #eae3d7;
+      --sub: #9c9288;
+      --faint: #6c645d;
+      --ayumi: #eab308;
+      --keigo: #38bdf8;
+      --ayumi-ink: #facc15;
+      --keigo-ink: #7dd3fc;
       --common: #a8a29e;
-      --usable: #9cc58a;
-      --unusable: #c4a582;
-      --income: #e8e0d4;
-      --expense: #f08a7e;
-      --accent: #d97706;
-      --nav-bg: rgba(31, 29, 27, 0.92);
-      --error-bg: #3a2422;
-      --sheet-border: transparent;
-      --radius: 14px;
-      --nav-h: 64px;
+      --usable: #8fba7b;
+      --unusable: #c2a07a;
+      --carryover: #7fb3a8;
+      --extra-in: #9ec47c;
+      --expense: #e57f72;
+      --accent: #d9822b;
+      --nav-bg: rgba(25, 24, 22, 0.95);
+      --overlay: rgba(0, 0, 0, 0.62);
+      --warn-bg: rgba(217, 130, 43, 0.1);
+      --error-bg: rgba(229, 127, 114, 0.12);
+      --nav-h: 58px;
     }
-    /* 手帳（クリーム/ベージュ） */
+
     [data-theme="light"] {
-      --bg: #efe6d6;
-      --card: #fbf7ee;
-      --card-2: #f3ecdf;
-      --line: #e2d6c2;
-      --text: #3b322a;
-      --sub: #857767;
-      --faint: #b2a591;
-      --ayumi: #f2b41f;
-      --keigo: #3fc1d6;
-      --ayumi-ink: #a8690a;
-      --keigo-ink: #0e7a8c;
-      --common: #a09486;
-      --usable: #6f9a5b;
-      --unusable: #b88d5c;
-      --income: #3b322a;
-      --expense: #c65a48;
-      --accent: #c06a0a;
-      --nav-bg: rgba(251, 247, 238, 0.94);
-      --error-bg: #f8e1dc;
-      --sheet-border: #e6dccb;
+      --bg: #f5f0e6;
+      --surface: #ebe3d3;
+      --surface-2: #e3d9c6;
+      --line: #d4c8b4;
+      --line-soft: #e3d9c7;
+      --text: #2f2923;
+      --sub: #786c5e;
+      --faint: #a69988;
+      --ayumi: #d4940a;
+      --keigo: #1d9cb8;
+      --ayumi-ink: #9a6700;
+      --keigo-ink: #0f6e84;
+      --common: #8c8072;
+      --usable: #4e7e3c;
+      --unusable: #9d7142;
+      --carryover: #3d7d70;
+      --extra-in: #557f38;
+      --expense: #bf4b3b;
+      --accent: #b86214;
+      --nav-bg: rgba(245, 240, 230, 0.96);
+      --overlay: rgba(35, 28, 20, 0.45);
+      --warn-bg: rgba(184, 98, 20, 0.09);
+      --error-bg: rgba(191, 75, 59, 0.1);
     }
-    [data-theme="light"] .sheet {
-      box-shadow: 0 1px 0 rgba(120, 95, 60, 0.06);
-    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     [v-cloak] { display: none !important; }
-    html, body { background: var(--bg); }
+    html, body { background: var(--bg); color: var(--text); }
     body {
-      font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', sans-serif;
-      color: var(--text);
+      font-family: 'Zen Maru Gothic', 'Hiragino Kaku Gothic ProN', sans-serif;
       font-size: 14px;
-      line-height: 1.6;
+      line-height: 1.55;
       -webkit-font-smoothing: antialiased;
       -webkit-tap-highlight-color: transparent;
     }
-    button, input, select { font: inherit; color: inherit; }
+    button, input, select, textarea { font: inherit; color: inherit; }
     button { cursor: pointer; background: none; border: none; }
     .num { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
 
     .app {
-      max-width: 480px; margin: 0 auto; min-height: 100vh;
-      padding: calc(env(safe-area-inset-top) + 8px) 16px calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px);
+      max-width: 500px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding: calc(env(safe-area-inset-top) + 6px) 18px calc(var(--nav-h) + env(safe-area-inset-bottom) + 28px);
     }
 
     /* ── ヘッダー ── */
-    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 8px 0 16px; }
-    .brand { font-size: 13px; color: var(--sub); font-weight: 500; letter-spacing: 0.08em; }
-    .month-nav { display: flex; align-items: center; gap: 4px; }
-    .month-nav button.arrow {
-      width: 32px; height: 32px; border-radius: 50%; color: var(--sub); font-size: 18px;
-      transition: background .2s, color .2s;
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 44px;
+      padding: 4px 0 10px;
+      border-bottom: 1px solid var(--line);
+      gap: 8px;
     }
-    .month-nav button.arrow:hover { background: var(--card); color: var(--text); }
-    .top-right { display: flex; align-items: center; gap: 4px; }
-    .theme-btn {
-      width: 32px; height: 32px; border-radius: 50%; color: var(--sub);
-      display: flex; align-items: center; justify-content: center; transition: background .2s, color .2s;
+    .brand {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--sub);
+      letter-spacing: 0.06em;
+      white-space: nowrap;
     }
-    .theme-btn:hover { background: var(--card); color: var(--text); }
-    .theme-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .month-label { position: relative; font-weight: 700; font-size: 17px; padding: 2px 6px; }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      padding: 4px 0;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+    }
+    .month-nav {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      margin-right: 4px;
+    }
+    .month-nav .arrow {
+      width: 28px;
+      height: 28px;
+      color: var(--sub);
+      font-size: 18px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .month-nav .arrow:hover { color: var(--text); }
+    .month-label {
+      position: relative;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
     .month-label input {
-      position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer;
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      width: 100%;
+      cursor: pointer;
+    }
+    .icon-btn {
+      position: relative;
+      width: 32px;
+      height: 32px;
+      color: var(--sub);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+    }
+    .icon-btn:hover, .icon-btn.active { color: var(--text); background: var(--surface); }
+    .icon-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .sync-dot {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--usable);
+    }
+    .sync-dot.off { background: var(--faint); }
+
+    /* ── セクション（罫線区切り・ノート式） ── */
+    .sec {
+      padding: 20px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .sec:last-child { border-bottom: none; }
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .sec-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--sub);
+      letter-spacing: 0.06em;
+    }
+    .sec-meta {
+      font-size: 12px;
+      color: var(--sub);
     }
 
-    /* ── セクション（ノートのページ） ── */
-    .page { animation: fadeUp .35s ease both; }
-    @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-
-    .sheet {
-      background: var(--card); border-radius: var(--radius); border: 1px solid var(--sheet-border);
-      padding: 18px 18px; margin-bottom: 14px;
+    /* ── 主数値（ヒーロー） ── */
+    .hero {
+      padding: 22px 0 18px;
+      border-bottom: 1px solid var(--line);
     }
-    .sheet-title {
-      display: flex; justify-content: space-between; align-items: baseline;
-      font-size: 13px; color: var(--sub); font-weight: 500; letter-spacing: 0.05em;
-      padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px dashed var(--line);
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
     }
-    .sheet-title small { font-size: 12px; color: var(--faint); }
-
-    /* ── ヒーロー ── */
-    .hero { text-align: center; padding: 26px 18px 20px; }
-    .hero-label { font-size: 13px; color: var(--sub); }
-    .hero-amount { font-size: 40px; font-weight: 900; line-height: 1.2; margin: 4px 0 2px; }
-    .hero-amount .yen { font-size: 22px; margin-right: 2px; color: var(--sub); font-weight: 700; }
-    .hero-amount.neg { color: var(--expense); }
-
-    /* ── 分割バー ── */
-    .split-bar {
-      display: flex; height: 12px; border-radius: 6px; overflow: hidden;
-      background: var(--line); margin: 14px 0 10px;
+    .hero-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--sub);
+      letter-spacing: 0.06em;
     }
-    .split-bar > div { height: 100%; transition: width .8s cubic-bezier(.2,.8,.2,1); }
-    .split-bar.tall { height: 22px; border-radius: 8px; }
-    .legend { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
-    .legend-item { display: flex; align-items: center; gap: 6px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-    .legend-item .val { font-weight: 700; }
+    .hero-amount {
+      font-size: 34px;
+      font-weight: 700;
+      line-height: 1.2;
+      margin: 4px 0 12px;
+    }
+    .hero-amount .yen {
+      font-size: 20px;
+      color: var(--sub);
+      margin-right: 2px;
+    }
+    .neg { color: var(--expense) !important; }
+    .pos { color: var(--usable) !important; }
+
+    /* ── 横比率バー（シャープ） ── */
+    .bar-track {
+      display: flex;
+      height: 6px;
+      background: var(--surface-2);
+      overflow: hidden;
+      border-radius: 2px;
+      margin: 8px 0 10px;
+    }
+    .bar-track.tall { height: 10px; }
+    .bar-track > div {
+      height: 100%;
+      transition: width 0.35s ease;
+    }
+    .pair-inline {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 1px;
+      flex-shrink: 0;
+    }
+    .legend-item b { font-weight: 700; }
 
     /* ── 罫線リスト ── */
     .rows > .row {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 10px 0; border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--line-soft);
     }
     .rows > .row:last-child { border-bottom: none; }
-    .row-label { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .row-label .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .row-sub { font-size: 12px; color: var(--sub); }
-    .row-val { font-weight: 700; white-space: nowrap; }
-    .pct { font-size: 12px; color: var(--sub); font-weight: 500; margin-left: 6px; }
+    .row-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .row-left .txt {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .row-right {
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pct {
+      font-size: 12px;
+      color: var(--sub);
+      font-weight: 400;
+      margin-left: 6px;
+      display: inline-block;
+      min-width: 34px;
+      text-align: right;
+    }
 
-    /* ── 取り分 ── */
-    .share-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .share {
-      background: var(--card-2); border-radius: 12px; padding: 14px;
-      border-left: 4px solid var(--c);
+    /* ── 各自の取り分（2列・左ライン） ── */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
     }
-    .share .who { font-size: 13px; color: var(--ci, var(--c)); font-weight: 700; }
-    .share .amt { font-size: 22px; font-weight: 900; margin-top: 2px; }
-    .share .sub { font-size: 12px; color: var(--sub); }
+    .share-col {
+      padding: 4px 0 4px 12px;
+      border-left: 3px solid var(--c);
+    }
+    .share-col .who {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ci, var(--c));
+    }
+    .share-col .amt {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.3;
+      margin-top: 2px;
+    }
+    .share-col .sub {
+      font-size: 12px;
+      color: var(--sub);
+    }
 
-    /* ── 目標リング ── */
-    .goal { display: flex; align-items: center; gap: 18px; }
-    .ring { position: relative; width: 112px; height: 112px; flex-shrink: 0; }
-    .ring svg { transform: rotate(-90deg); }
-    .ring circle { fill: none; stroke-width: 10; }
-    .ring .track { stroke: var(--line); }
-    .ring .bar { stroke: var(--usable); stroke-linecap: round; transition: stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1); }
-    .ring .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-    .ring .center b { font-size: 22px; font-weight: 900; }
-    .ring .center span { font-size: 11px; color: var(--sub); }
-    .goal-info { flex: 1; font-size: 13px; }
-    .goal-info .name { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
-    .goal-info dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
-    .goal-info dt { color: var(--sub); }
-    .goal-info dd { text-align: right; font-weight: 700; }
+    /* ── 目標プログレス ── */
+    .goal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 4px;
+    }
+    .goal-name { font-size: 16px; font-weight: 700; }
+    .goal-pct { font-size: 18px; font-weight: 700; color: var(--usable); }
+    .goal-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+    .goal-stats .k { color: var(--sub); }
+    .goal-stats .v { font-size: 14px; font-weight: 700; margin-top: 1px; }
 
-    /* ── タブ ── */
-    .seg {
-      display: flex; background: var(--card); border-radius: 12px; padding: 4px; margin-bottom: 14px;
+    /* ── アンダーラインタブ ── */
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+      gap: 8px;
     }
-    .seg button {
-      flex: 1; padding: 8px 4px; border-radius: 9px; font-size: 13px; color: var(--sub); font-weight: 500;
-      transition: background .2s, color .2s;
+    .tabs {
+      display: flex;
+      gap: 18px;
     }
-    .seg button.on { background: var(--line); color: var(--text); font-weight: 700; }
-    .seg.small button { padding: 6px 4px; font-size: 12px; }
+    .tabs button {
+      position: relative;
+      padding: 12px 2px 10px;
+      font-size: 14px;
+      color: var(--sub);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .tabs button.on {
+      color: var(--text);
+      font-weight: 700;
+    }
+    .tabs button.on::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: var(--accent);
+    }
+    .tabs button .sub-amt {
+      font-size: 12px;
+      color: var(--sub);
+      margin-left: 4px;
+      font-weight: 400;
+    }
 
-    /* ── 明細行 ── */
-    .item {
-      display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line);
+    /* ── ボタン・入力・セレクト ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 9px 14px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 13px;
+      background: var(--text);
+      color: var(--bg);
+      transition: opacity 0.15s;
     }
-    .item:last-child { border-bottom: none; }
-    .item .body { flex: 1; min-width: 0; }
-    .item .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .chip {
-      display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 10px; border-radius: 999px;
-      border: 1px solid currentColor; margin-top: 3px; transition: transform .1s;
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .btn.sm { padding: 5px 10px; font-size: 12px; }
+    .btn.outline {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--line);
+      font-weight: 500;
     }
-    .chip:active { transform: scale(.94); }
-    .chip.keigo { color: var(--keigo-ink); }
-    .chip.ayumi { color: var(--ayumi-ink); }
-    .chip.common { color: var(--common); }
-    .chip.usable { color: var(--usable); }
-    .chip.unusable { color: var(--unusable); }
-    .amount-input {
-      width: 104px; padding: 7px 10px; text-align: right; font-weight: 700;
-      background: var(--bg); border: 1px solid var(--line); border-radius: 9px; outline: none;
-      font-variant-numeric: tabular-nums; transition: border-color .2s;
+    .btn.outline:hover { border-color: var(--sub); }
+    .btn.sub {
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 500;
     }
-    .amount-input:focus { border-color: var(--sub); }
-    .del { color: var(--faint); font-size: 16px; padding: 4px; transition: color .2s; }
-    .del:hover { color: var(--expense); }
-    .cat-head {
-      font-size: 12px; color: var(--sub); padding: 14px 0 2px; display: flex; justify-content: space-between;
+    .btn.danger {
+      background: transparent;
+      color: var(--expense);
+      border: 1px solid var(--line);
+      font-weight: 500;
     }
-    .cat-head:first-child { padding-top: 0; }
+    .btn.full { width: 100%; }
+    .text-action {
+      font-size: 12px;
+      color: var(--sub);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      padding: 6px 0;
+    }
+    .text-action:hover { color: var(--text); }
 
-    /* ── フォーム ── */
-    .form { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
-    .form .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .form .cols3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-    .field {
-      width: 100%; padding: 9px 11px; background: var(--bg); border: 1px solid var(--line);
-      border-radius: 9px; outline: none; font-size: 14px;
+    .field, select.field {
+      width: 100%;
+      padding: 8px 10px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      outline: none;
+      font-size: 14px;
+      color: var(--text);
     }
     .field:focus { border-color: var(--sub); }
-    select.field { appearance: none; -webkit-appearance: none; }
-    .btn {
-      padding: 10px 14px; border-radius: 10px; font-weight: 700; font-size: 14px;
-      background: var(--text); color: var(--bg); transition: opacity .2s, transform .1s;
+    select.field, .filter-select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 26px;
+      background-image: linear-gradient(45deg, transparent 50%, var(--sub) 50%), linear-gradient(135deg, var(--sub) 50%, transparent 50%);
+      background-position: calc(100% - 13px) 52%, calc(100% - 8px) 52%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
     }
-    .btn:active { transform: scale(.98); }
-    .btn.ghost { background: transparent; color: var(--sub); border: 1px dashed var(--line); }
-    .btn.ghost:hover { color: var(--text); border-color: var(--sub); }
-    .btn.sub { background: var(--line); color: var(--text); }
-    .btn.full { width: 100%; }
-    .btn-row { display: flex; gap: 8px; }
-    .btn-row .btn { flex: 1; }
-
-    .empty { text-align: center; padding: 28px 16px; color: var(--sub); }
-    .empty p { margin-bottom: 14px; }
-    .note { font-size: 12px; color: var(--sub); }
-    .error { background: var(--error-bg); color: var(--expense); padding: 12px; border-radius: 10px; margin-bottom: 14px; font-size: 13px; }
-
-    /* ── 推移 ── */
-    .stat-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .stat .label { font-size: 12px; color: var(--sub); }
-    .stat .value { font-size: 18px; font-weight: 700; }
-    .chart-box { position: relative; height: 240px; }
-    .donut-box { position: relative; height: 180px; }
-    .donut-center {
-      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      pointer-events: none;
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      margin: 10px 0 8px;
     }
-    .donut-center span { font-size: 12px; color: var(--sub); }
-    .donut-center b { font-size: 18px; font-weight: 900; }
+    .filter-select {
+      width: 100%;
+      padding: 6px 22px 6px 8px;
+      background-color: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--text);
+      outline: none;
+    }
+    .inline-select {
+      padding: 4px 24px 4px 8px;
+      background-color: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: linear-gradient(45deg, transparent 50%, var(--sub) 50%), linear-gradient(135deg, var(--sub) 50%, transparent 50%);
+      background-position: calc(100% - 12px) 52%, calc(100% - 7px) 52%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
 
-    table.months { width: 100%; border-collapse: collapse; font-size: 13px; }
-    table.months th {
-      font-weight: 500; color: var(--sub); font-size: 12px; text-align: right; padding: 6px 4px;
+    /* ── 明細・履歴リスト行 ── */
+    .cat-group { margin-top: 16px; }
+    .cat-group:first-child { margin-top: 4px; }
+    .cat-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--sub);
+      padding-bottom: 4px;
       border-bottom: 1px solid var(--line);
     }
-    table.months th:first-child, table.months td:first-child { text-align: left; }
-    table.months td { text-align: right; padding: 9px 4px; border-bottom: 1px solid var(--line); }
-    table.months tr.click { cursor: pointer; transition: background .15s; }
-    table.months tr.click:hover td { background: var(--card-2); }
-    table.months tr.current td { color: var(--accent); font-weight: 700; }
-    .neg { color: var(--expense); }
-
-    details.settings { margin-bottom: 10px; }
-    details.settings > summary {
-      list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
-      font-weight: 700; font-size: 14px;
+    .entry-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 2px;
+      border-bottom: 1px solid var(--line-soft);
+      cursor: pointer;
+      transition: background 0.12s;
     }
-    details.settings > summary::-webkit-details-marker { display: none; }
-    details.settings > summary::after { content: '＋'; color: var(--sub); font-weight: 400; }
-    details.settings[open] > summary::after { content: '－'; }
-    details.settings[open] > summary { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+    .entry-row:hover { background: var(--surface); }
+    .entry-row:last-child { border-bottom: none; }
+    .entry-main {
+      flex: 1;
+      min-width: 0;
+    }
+    .entry-title-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .entry-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+    .entry-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--sub);
+      margin-top: 2px;
+    }
+    .entry-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .entry-amt {
+      font-weight: 700;
+      font-size: 14px;
+      text-align: right;
+    }
 
-    /* ── 下部ナビ ── */
+    /* ── 小タグ（非ピル・シャープ） ── */
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.3;
+      padding: 1px 6px;
+      border-radius: 2px;
+      border: 1px solid var(--line);
+      color: var(--sub);
+      white-space: nowrap;
+    }
+    .tag.keigo { color: var(--keigo-ink); border-color: color-mix(in srgb, var(--keigo-ink) 40%, transparent); }
+    .tag.ayumi { color: var(--ayumi-ink); border-color: color-mix(in srgb, var(--ayumi-ink) 40%, transparent); }
+    .tag.common { color: var(--common); }
+    .tag.usable { color: var(--usable); border-color: color-mix(in srgb, var(--usable) 40%, transparent); }
+    .tag.unusable { color: var(--unusable); border-color: color-mix(in srgb, var(--unusable) 40%, transparent); }
+    .tag.unsettled {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--warn-bg);
+    }
+    .settle-btn {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 3px;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      background: transparent;
+      white-space: nowrap;
+    }
+    .settle-btn:hover { background: var(--warn-bg); }
+
+    /* ── 未精算バー・通知バー ── */
+    .notice-bar {
+      padding: 10px 12px;
+      border-left: 3px solid var(--accent);
+      background: var(--warn-bg);
+      margin: 14px 0 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .notice-bar .title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+    .error-bar {
+      padding: 10px 12px;
+      border-left: 3px solid var(--expense);
+      background: var(--error-bg);
+      color: var(--expense);
+      margin: 12px 0;
+      font-size: 13px;
+    }
+
+    /* ── 折りたたみ内訳 ── */
+    details.fold {
+      margin-top: 12px;
+    }
+    details.fold > summary {
+      list-style: none;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--sub);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      user-select: none;
+    }
+    details.fold > summary::-webkit-details-marker { display: none; }
+    details.fold > summary::before { content: '▸'; font-size: 11px; }
+    details.fold[open] > summary::before { content: '▾'; }
+
+    /* ── テーブル ── */
+    table.ledger {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    table.ledger th {
+      font-weight: 500;
+      color: var(--sub);
+      font-size: 11px;
+      text-align: right;
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--line);
+    }
+    table.ledger th:first-child,
+    table.ledger td:first-child { text-align: left; }
+    table.ledger td {
+      text-align: right;
+      padding: 9px 4px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    table.ledger tr.total-row td {
+      font-weight: 700;
+      border-top: 1px solid var(--line);
+      border-bottom: none;
+    }
+    table.ledger tr.click { cursor: pointer; }
+    table.ledger tr.click:hover td { background: var(--surface); }
+    table.ledger tr.current td { color: var(--accent); font-weight: 700; }
+
+    /* ── 推移・統計 ── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .stat-item .k { font-size: 12px; color: var(--sub); }
+    .stat-item .v { font-size: 20px; font-weight: 700; margin-top: 1px; }
+    .sub-summary {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+      font-size: 12px;
+      color: var(--sub);
+    }
+    .chart-box {
+      position: relative;
+      height: 220px;
+      margin-top: 10px;
+    }
+
+    .filter-summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12px;
+      color: var(--sub);
+      padding: 6px 0 8px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .empty-state {
+      padding: 36px 8px;
+      text-align: center;
+      color: var(--sub);
+      border-bottom: 1px solid var(--line);
+    }
+    .empty-state p { margin-bottom: 14px; font-size: 13px; }
+    .empty-actions { display: flex; justify-content: center; gap: 10px; }
+    .note { font-size: 12px; color: var(--sub); }
+
+    /* ── 下部ナビ（4タブ） ── */
     .nav {
-      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-      background: var(--nav-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: var(--nav-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border-top: 1px solid var(--line);
       padding-bottom: env(safe-area-inset-bottom);
     }
-    .nav-inner { max-width: 480px; margin: 0 auto; display: flex; height: var(--nav-h); }
-    .nav button {
-      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-      color: var(--faint); font-size: 12px; font-weight: 500; transition: color .2s; position: relative;
+    .nav-inner {
+      max-width: 500px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      height: var(--nav-h);
     }
-    .nav button svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .nav button.on { color: var(--text); font-weight: 700; }
+    .nav button {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      color: var(--faint);
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .nav button svg {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .nav button.on {
+      color: var(--text);
+      font-weight: 700;
+    }
     .nav button.on::before {
-      content: ''; position: absolute; top: 0; left: 30%; right: 30%; height: 2px; border-radius: 2px; background: var(--accent);
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 26%;
+      right: 26%;
+      height: 2px;
+      background: var(--accent);
+    }
+    .nav-badge {
+      position: absolute;
+      top: 7px;
+      right: calc(50% - 16px);
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* ── ボトムシート（追加・編集モーダル） ── */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: var(--overlay);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-sheet {
+      width: 100%;
+      max-width: 500px;
+      background: var(--bg);
+      border-top: 1px solid var(--line);
+      padding: 16px 18px calc(env(safe-area-inset-bottom) + 18px);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .modal-head h2 {
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .form-stack {
+      display: grid;
+      gap: 12px;
+    }
+    .form-row {
+      display: grid;
+      gap: 4px;
+    }
+    .form-row label {
+      font-size: 12px;
+      color: var(--sub);
+      font-weight: 500;
+    }
+    .form-cols-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .choice-group {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .choice-group button {
+      padding: 8px 6px;
+      font-size: 13px;
+      color: var(--sub);
+      background: var(--surface);
+      border-right: 1px solid var(--line);
+    }
+    .choice-group button:last-child { border-right: none; }
+    .choice-group button.on {
+      background: var(--text);
+      color: var(--bg);
+      font-weight: 700;
+    }
+    .modal-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .modal-foot-right {
+      display: flex;
+      gap: 8px;
+      margin-left: auto;
     }
   </style>
 </head>
@@ -340,484 +891,904 @@
 
   <div id="app" v-cloak class="app">
 
-    <!-- ヘッダー -->
+    <!-- ═════════ 上部ヘッダー ═════════ -->
     <header class="topbar">
-      <h1 class="brand">ふたりの家計ノート</h1>
-      <div class="top-right">
-      <button id="theme-toggle" class="theme-btn" @click="toggleTheme" :aria-label="theme === 'dark' ? '手帳モードにする' : 'ダークモードにする'">
-        <svg v-if="theme === 'dark'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-        <svg v-else viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+      <button v-if="currentScreen === 'settings'" class="back-btn" @click="closeSettings">
+        ‹ 戻る
       </button>
-      <div class="month-nav">
-        <button id="prev-month" class="arrow" @click="shiftMonth(-1)" aria-label="前の月">‹</button>
-        <label class="month-label num">
-          {{ monthLabel }}
-          <input id="month-picker" type="month" v-model="selectedMonth" @change="fetchMonthData">
-        </label>
-        <button id="next-month" class="arrow" @click="shiftMonth(1)" aria-label="次の月">›</button>
-      </div>
+      <h1 v-else class="brand">ふたりの家計ノート</h1>
+
+      <div class="top-actions">
+        <!-- 月ナビ（今月・明細のみ表示） -->
+        <div v-if="currentScreen === 'month' || currentScreen === 'detail'" class="month-nav">
+          <button id="prev-month" class="arrow" @click="shiftMonth(-1)" aria-label="前の月">‹</button>
+          <label class="month-label num">
+            {{ monthLabel }}
+            <input id="month-picker" type="month" v-model="selectedMonth">
+          </label>
+          <button id="next-month" class="arrow" @click="shiftMonth(1)" aria-label="次の月">›</button>
+        </div>
+
+        <button id="theme-toggle" class="icon-btn" @click="toggleTheme" :aria-label="theme === 'dark' ? '手帳モードにする' : 'ダークモードにする'">
+          <svg v-if="theme === 'dark'" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg v-else viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+        </button>
+
+        <button id="open-settings" class="icon-btn" :class="{ active: currentScreen === 'settings' }" @click="toggleSettings" aria-label="設定">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="sync-dot" :class="{ off: !authUser }"></span>
+        </button>
       </div>
     </header>
 
-    <div v-if="errorMessage" class="error">{{ errorMessage }}</div>
+    <div v-if="errorMessage" class="error-bar">{{ errorMessage }}</div>
 
-    <!-- ═════════ 画面1: 今月 ═════════ -->
-    <main v-if="currentScreen === 'month'" class="page" key="month">
+    <!-- ═════════ 画面1: 今月（純粋な月次収支） ═════════ -->
+    <main v-if="currentScreen === 'month'">
 
-      <div v-if="items.length === 0" class="sheet empty">
-        <p>この月はまだ記録がありません</p>
-        <button id="load-template-empty" class="btn" @click="resetToTemplate">テンプレートから作成</button>
+      <div v-if="monthItems.length === 0" class="empty-state">
+        <p>{{ monthLabel }} の月次収支はまだ作成されていません</p>
+        <div class="empty-actions">
+          <button id="load-template-empty" class="btn" @click="resetToTemplate">テンプレートから作成</button>
+          <button class="btn outline" @click="openMonthlyModal('expense')">手動で追加</button>
+        </div>
       </div>
 
       <template v-else>
-        <!-- 今月の貯金 -->
-        <section class="sheet hero">
-          <div class="hero-label">今月の貯金</div>
-          <div class="hero-amount num" :class="{ neg: savings < 0 }"><span class="yen">¥</span>{{ fmt(savings) }}</div>
-          <div class="split-bar">
-            <div :style="{ width: pctOf(Math.max(savingsUsable,0), Math.max(savingsUsable,0) + Math.max(savingsUnusable,0)) + '%', background: 'var(--usable)' }"></div>
-            <div :style="{ width: pctOf(Math.max(savingsUnusable,0), Math.max(savingsUsable,0) + Math.max(savingsUnusable,0)) + '%', background: 'var(--unusable)' }"></div>
+        <!-- 今月の貯金（月次ベース） -->
+        <section class="hero">
+          <div class="hero-top">
+            <span class="hero-label">今月の貯金（月次収支）</span>
+            <span class="sec-meta num">貯金率 {{ totalIncome > 0 ? (baseSavings / totalIncome * 100).toFixed(1) : '0.0' }}%</span>
           </div>
-          <div class="legend">
-            <div class="legend-item"><span class="dot" style="background: var(--usable)"></span>使用可 <span class="val num">¥{{ fmt(savingsUsable) }}</span></div>
-            <div class="legend-item"><span class="dot" style="background: var(--unusable)"></span>使用不可 <span class="val num">¥{{ fmt(savingsUnusable) }}</span></div>
+          <div class="hero-amount num" :class="{ neg: baseSavings < 0 }">
+            <span class="yen">¥</span>{{ fmt(baseSavings) }}
+          </div>
+          <div class="bar-track">
+            <div :style="{ width: pctOf(Math.max(baseSavingsUsable, 0), Math.max(baseSavingsUsable, 0) + Math.max(baseSavingsUnusable, 0)) + '%', background: 'var(--usable)' }"></div>
+            <div :style="{ width: pctOf(Math.max(baseSavingsUnusable, 0), Math.max(baseSavingsUsable, 0) + Math.max(baseSavingsUnusable, 0)) + '%', background: 'var(--unusable)' }"></div>
+          </div>
+          <div class="pair-inline num">
+            <span class="legend-item"><span class="swatch" style="background: var(--usable)"></span>使用可 <b>¥{{ fmt(baseSavingsUsable) }}</b></span>
+            <span class="legend-item"><span class="swatch" style="background: var(--unusable)"></span>使用不可 <b>¥{{ fmt(baseSavingsUnusable) }}</b></span>
           </div>
         </section>
 
         <!-- 収入の行き先 -->
-        <section class="sheet">
-          <div class="sheet-title"><span>収入の行き先</span><small class="num">収入 ¥{{ fmt(totalIncome) }}</small></div>
-          <div class="split-bar tall">
+        <section class="sec">
+          <div class="sec-head">
+            <span class="sec-title">収入の行き先</span>
+            <span class="sec-meta num">月次収入 ¥{{ fmt(totalIncome) }}</span>
+          </div>
+          <div class="bar-track tall">
             <div v-for="seg in flowSegments" :key="seg.key" :style="{ width: seg.pct + '%', background: seg.color }"></div>
           </div>
-          <div class="rows">
+          <div class="rows" style="margin-top: 6px">
             <div v-for="seg in flowSegments" :key="seg.key" class="row">
-              <div class="row-label"><span class="dot" :style="{ background: seg.color }"></span><span class="title">{{ seg.label }}</span></div>
-              <div class="row-val num">¥{{ fmt(seg.value) }}<span class="pct">{{ seg.pct.toFixed(0) }}%</span></div>
+              <div class="row-left">
+                <span class="swatch" :style="{ background: seg.color }"></span>
+                <span class="txt">{{ seg.label }}</span>
+              </div>
+              <div class="row-right num">
+                ¥{{ fmt(seg.value) }}<span class="pct">{{ seg.pct.toFixed(0) }}%</span>
+              </div>
             </div>
           </div>
-          <p v-if="totalExpense > totalIncome" class="note neg" style="margin-top:8px">支出が収入を ¥{{ fmt(totalExpense - totalIncome) }} 上回っています</p>
+          <p v-if="totalExpense > totalIncome" class="note neg" style="margin-top: 8px">
+            月次支出が収入を ¥{{ fmt(totalExpense - totalIncome) }} 上回っています
+          </p>
         </section>
 
         <!-- 各自の取り分 -->
-        <section class="sheet">
-          <div class="sheet-title"><span>各自の取り分</span><small>千円単位で切り上げ</small></div>
-          <div class="share-grid">
-            <div class="share" style="--c: var(--ayumi); --ci: var(--ayumi-ink)">
+        <section class="sec">
+          <div class="sec-head">
+            <span class="sec-title">各自の取り分</span>
+            <span class="sec-meta">千円単位で切り上げ</span>
+          </div>
+          <div class="two-col">
+            <div class="share-col" style="--c: var(--ayumi); --ci: var(--ayumi-ink)">
               <div class="who">麻由美</div>
               <div class="amt num">¥{{ fmt(mayumiShare) }}</div>
-              <div class="sub num">担当額 ¥{{ fmt(mayumiSum) }}</div>
+              <div class="sub num">担当計 ¥{{ fmt(mayumiSum) }}</div>
             </div>
-            <div class="share" style="--c: var(--keigo); --ci: var(--keigo-ink)">
+            <div class="share-col" style="--c: var(--keigo); --ci: var(--keigo-ink)">
               <div class="who">慶吾</div>
               <div class="amt num">¥{{ fmt(keigoShare) }}</div>
-              <div class="sub num">担当額 ¥{{ fmt(keigoSum) }}</div>
+              <div class="sub num">担当計 ¥{{ fmt(keigoSum) }}</div>
             </div>
           </div>
         </section>
       </template>
 
-      <!-- 目標 -->
-      <section class="sheet">
-        <div class="sheet-title"><span>目標</span><small>使用可の累計で計算</small></div>
-        <div class="goal">
-          <div class="ring">
-            <svg width="112" height="112" viewBox="0 0 112 112">
-              <circle class="track" cx="56" cy="56" r="48"></circle>
-              <circle class="bar" cx="56" cy="56" r="48" :stroke-dasharray="RING_C" :stroke-dashoffset="RING_C * (1 - progressPercent / 100)"></circle>
-            </svg>
-            <div class="center"><b class="num">{{ Math.floor(progressPercent) }}%</b><span>達成</span></div>
+      <!-- 目標（使用可の累計残高ベース） -->
+      <section class="sec">
+        <div class="sec-head">
+          <span class="sec-title">目標の進捗</span>
+          <span class="sec-meta">使用可の現在残高で計算</span>
+        </div>
+        <div class="goal-head">
+          <span class="goal-name">{{ targetName }}</span>
+          <span class="goal-pct num">{{ Math.floor(progressPercent) }}%</span>
+        </div>
+        <div class="bar-track tall">
+          <div :style="{ width: progressPercent + '%', background: 'var(--usable)' }"></div>
+        </div>
+        <div class="goal-stats num">
+          <div>
+            <div class="k">目標金額</div>
+            <div class="v">¥{{ fmt(targetAmount) }}</div>
           </div>
-          <div class="goal-info">
-            <div class="name">{{ targetName }}</div>
-            <dl class="num">
-              <dt>目標</dt><dd>¥{{ fmt(targetAmount) }}</dd>
-              <dt>現在</dt><dd style="color: var(--usable)">¥{{ fmt(totalCumulativeUsableSavings) }}</dd>
-              <dt>あと</dt><dd>¥{{ fmt(Math.max(0, targetAmount - totalCumulativeUsableSavings)) }}</dd>
-            </dl>
+          <div>
+            <div class="k">使用可残高</div>
+            <div class="v" style="color: var(--usable)">¥{{ fmt(poolUsableBalance) }}</div>
+          </div>
+          <div>
+            <div class="k">残り</div>
+            <div class="v">¥{{ fmt(Math.max(0, targetAmount - poolUsableBalance)) }}</div>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- ═════════ 画面2: 明細 ═════════ -->
-    <main v-else-if="currentScreen === 'detail'" class="page" key="detail">
-      <div class="seg">
-        <button id="tab-expense" :class="{ on: currentTab === 'expense' }" @click="currentTab = 'expense'">支出</button>
-        <button id="tab-income" :class="{ on: currentTab === 'income' }" @click="currentTab = 'income'">収入</button>
-        <button id="tab-extra" :class="{ on: currentTab === 'extra' }" @click="currentTab = 'extra'">繰越・都度</button>
+    <!-- ═════════ 画面2: 明細（月次の支出・収入のみ） ═════════ -->
+    <main v-else-if="currentScreen === 'detail'">
+      <div class="tabs-bar">
+        <div class="tabs">
+          <button id="tab-expense" :class="{ on: detailTab === 'expense' }" @click="detailTab = 'expense'">
+            支出<span class="sub-amt num">¥{{ fmt(expenseRawTotal) }}</span>
+          </button>
+          <button id="tab-income" :class="{ on: detailTab === 'income' }" @click="detailTab = 'income'">
+            収入<span class="sub-amt num">¥{{ fmt(totalIncome) }}</span>
+          </button>
+        </div>
+        <button id="add-monthly-btn" class="btn sm" @click="openMonthlyModal(detailTab)">＋ 追加</button>
       </div>
 
-      <div v-if="items.length === 0" class="sheet empty">
-        <p>この月はまだ記録がありません</p>
-        <button class="btn" @click="resetToTemplate">テンプレートから作成</button>
+      <div v-if="monthItems.length === 0" class="empty-state">
+        <p>{{ monthLabel }} の明細はまだありません</p>
+        <div class="empty-actions">
+          <button class="btn" @click="resetToTemplate">テンプレートから作成</button>
+        </div>
       </div>
 
       <template v-else>
-        <!-- 支出 -->
-        <template v-if="currentTab === 'expense'">
-          <section class="sheet">
-            <div class="sheet-title"><span>カテゴリ別</span><small class="num">合計 ¥{{ fmt(expenseRawTotal) }}</small></div>
-            <div class="donut-box">
-              <canvas ref="donutChartRef"></canvas>
-              <div class="donut-center"><span>支出</span><b class="num">¥{{ fmtMan(expenseRawTotal) }}</b></div>
+        <!-- 支出タブ -->
+        <template v-if="detailTab === 'expense'">
+          <section v-if="categoryBreakdown.length > 0" class="sec">
+            <div class="sec-head">
+              <span class="sec-title">カテゴリ内訳</span>
+              <span class="sec-meta num">実費計 ¥{{ fmt(expenseRawTotal) }}</span>
             </div>
-            <div class="rows" style="margin-top: 10px">
+            <div class="bar-track tall">
+              <div v-for="c in categoryBreakdown" :key="c.name" :style="{ width: c.pct + '%', background: c.color }"></div>
+            </div>
+            <div class="rows" style="margin-top: 6px">
               <div v-for="c in categoryBreakdown" :key="c.name" class="row">
-                <div class="row-label"><span class="dot" :style="{ background: c.color }"></span><span class="title">{{ c.name }}</span></div>
-                <div class="row-val num">¥{{ fmt(c.value) }}<span class="pct">{{ c.pct.toFixed(0) }}%</span></div>
-              </div>
-            </div>
-          </section>
-
-          <section class="sheet">
-            <div class="sheet-title"><span>項目</span><small>担当をタップで切替</small></div>
-            <template v-for="group in expenseGroups" :key="group.name">
-              <div class="cat-head"><span>{{ group.name }}</span><span class="num">¥{{ fmt(group.total) }}</span></div>
-              <div v-for="item in group.items" :key="item.id" class="item">
-                <div class="body">
-                  <span class="title">{{ item.title }}</span>
-                  <button class="chip" :class="payerClass(item.payer)" @click="togglePayer(item)">{{ item.payer }}</button>
+                <div class="row-left">
+                  <span class="swatch" :style="{ background: c.color }"></span>
+                  <span class="txt">{{ c.name }}</span>
                 </div>
-                <input type="number" inputmode="numeric" class="amount-input" v-model.number="item.amount" @change="saveItem(item)">
-                <button class="del" @click="deleteItem(item.id)" aria-label="削除">×</button>
+                <div class="row-right num">
+                  ¥{{ fmt(c.value) }}<span class="pct">{{ c.pct.toFixed(0) }}%</span>
+                </div>
               </div>
-            </template>
+            </div>
+          </section>
 
-            <button v-if="!showAddForm" id="show-add-form" class="btn ghost full" style="margin-top: 12px" @click="openAddForm('expense')">＋ 項目を追加</button>
+          <section class="sec">
+            <div class="sec-head">
+              <span class="sec-title">支出項目</span>
+              <span class="sec-meta">行タップで編集 ／ 担当タップで切替</span>
+            </div>
+            <div v-if="expenseGroups.length === 0" class="note" style="padding: 12px 0">支出項目がありません</div>
+            <div v-for="group in expenseGroups" :key="group.name" class="cat-group">
+              <div class="cat-head">
+                <span>{{ group.name }}</span>
+                <span class="num">¥{{ fmt(group.total) }}</span>
+              </div>
+              <div v-for="item in group.items" :key="item.id" class="entry-row" @click="openMonthlyModal('expense', item)">
+                <div class="entry-main">
+                  <div class="entry-title-line">
+                    <span class="entry-title">{{ item.title }}</span>
+                  </div>
+                </div>
+                <div class="entry-right">
+                  <button type="button" class="tag" :class="payerClass(item.payer)" @click.stop="togglePayer(item)">
+                    {{ item.payer }}
+                  </button>
+                  <span class="entry-amt num">¥{{ fmt(item.amount) }}</span>
+                </div>
+              </div>
+            </div>
           </section>
         </template>
 
-        <!-- 収入 -->
-        <section v-if="currentTab === 'income'" class="sheet">
-          <div class="sheet-title"><span>収入（手取り）</span><small class="num">合計 ¥{{ fmt(totalIncome) }}</small></div>
-          <div v-for="item in incomeItems" :key="item.id" class="item">
-            <div class="body"><span class="title">{{ item.title }}</span></div>
-            <input type="number" inputmode="numeric" class="amount-input" v-model.number="item.amount" @change="saveItem(item)">
-            <button class="del" @click="deleteItem(item.id)" aria-label="削除">×</button>
+        <!-- 収入タブ -->
+        <section v-else class="sec">
+          <div class="sec-head">
+            <span class="sec-title">収入項目（手取り）</span>
+            <span class="sec-meta">行タップで編集</span>
           </div>
-          <button v-if="!showAddForm" class="btn ghost full" style="margin-top: 12px" @click="openAddForm('income')">＋ 項目を追加</button>
+          <div v-if="incomeItems.length === 0" class="note" style="padding: 12px 0">収入項目がありません</div>
+          <div v-for="item in incomeItems" :key="item.id" class="entry-row" @click="openMonthlyModal('income', item)">
+            <div class="entry-main">
+              <span class="entry-title">{{ item.title }}</span>
+            </div>
+            <div class="entry-right">
+              <span class="entry-amt num">¥{{ fmt(item.amount) }}</span>
+            </div>
+          </div>
         </section>
 
-        <!-- 追加フォーム -->
-        <section v-if="showAddForm && currentTab !== 'extra'" class="sheet">
-          <div class="sheet-title"><span>項目を追加</span></div>
-          <form @submit.prevent="addNewItem" class="form" style="border: none; margin: 0; padding: 0">
-            <div class="cols">
-              <input id="new-item-title" class="field" type="text" v-model="newItem.title" placeholder="項目名" required>
-              <input id="new-item-amount" class="field num" type="number" inputmode="numeric" v-model.number="newItem.amount" placeholder="金額" required>
-            </div>
-            <div class="cols3">
-              <select class="field" v-model="newItem.type">
-                <option value="expense">支出</option>
-                <option value="income">収入</option>
-              </select>
-              <select class="field" v-model="newItem.category">
-                <option v-for="c in CATEGORIES" :key="c">{{ c }}</option>
-              </select>
-              <select class="field" v-model="newItem.payer">
-                <option>慶吾</option><option>麻由美</option><option>共通</option>
-              </select>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="btn sub" @click="showAddForm = false">やめる</button>
-              <button id="submit-new-item" type="submit" class="btn">追加</button>
-            </div>
-          </form>
-        </section>
-
-        <!-- 繰越・都度 -->
-        <template v-if="currentTab === 'extra'">
-          <section class="sheet">
-            <div class="sheet-title"><span>繰越金（予算の余り）</span><small class="num" style="color: var(--usable)">+¥{{ fmt(carryoverUsableSum + carryoverUnusableSum) }}</small></div>
-            <div v-for="item in carryoverItems" :key="item.id" class="item">
-              <div class="body">
-                <span class="title">{{ item.title }}</span>
-                <span class="chip" :class="item.payer === '使用可' ? 'usable' : 'unusable'">{{ item.payer }}</span>
-              </div>
-              <span class="row-val num" style="color: var(--usable)">+¥{{ fmt(item.amount) }}</span>
-              <button class="del" @click="deleteItem(item.id)" aria-label="削除">×</button>
-            </div>
-            <p v-if="carryoverItems.length === 0" class="note">まだありません</p>
-            <form @submit.prevent="addCarryoverItem" class="form">
-              <div class="cols">
-                <input class="field" type="text" v-model="newCarryover.title" placeholder="名目（例: 食費の余り）" required>
-                <input class="field num" type="number" inputmode="numeric" v-model.number="newCarryover.amount" placeholder="金額" required>
-              </div>
-              <div class="btn-row">
-                <select class="field" v-model="newCarryover.payer" style="flex: 1"><option>使用可</option><option>使用不可</option></select>
-                <button id="add-carryover" type="submit" class="btn">追加</button>
-              </div>
-            </form>
-          </section>
-
-          <section class="sheet">
-            <div class="sheet-title"><span>都度出費（臨時の支出）</span><small class="num" style="color: var(--expense)">−¥{{ fmt(extraUsableSum + extraUnusableSum) }}</small></div>
-            <div v-for="item in extraExpenseItems" :key="item.id" class="item">
-              <div class="body">
-                <span class="title">{{ item.title }}</span>
-                <span class="chip" :class="item.payer === '使用可' ? 'usable' : 'unusable'">{{ item.payer }}</span>
-              </div>
-              <span class="row-val num" style="color: var(--expense)">−¥{{ fmt(item.amount) }}</span>
-              <button class="del" @click="deleteItem(item.id)" aria-label="削除">×</button>
-            </div>
-            <p v-if="extraExpenseItems.length === 0" class="note">まだありません</p>
-            <form @submit.prevent="addExtraExpenseItem" class="form">
-              <div class="cols">
-                <input class="field" type="text" v-model="newExtra.title" placeholder="名目（例: 冠婚葬祭）" required>
-                <input class="field num" type="number" inputmode="numeric" v-model.number="newExtra.amount" placeholder="金額" required>
-              </div>
-              <div class="btn-row">
-                <select class="field" v-model="newExtra.payer" style="flex: 1"><option>使用可</option><option>使用不可</option></select>
-                <button id="add-extra" type="submit" class="btn">追加</button>
-              </div>
-            </form>
-          </section>
-
-          <!-- 貯金の内訳 -->
-          <section class="sheet">
-            <div class="sheet-title"><span>貯金の内訳</span></div>
-            <table class="months num">
-              <thead><tr><th></th><th>使用可</th><th>使用不可</th></tr></thead>
-              <tbody>
-                <tr><td>ベース</td><td>¥{{ fmt(baseSavingsUsable) }}</td><td>¥{{ fmt(baseSavingsUnusable) }}</td></tr>
-                <tr><td>＋ 繰越</td><td>¥{{ fmt(carryoverUsableSum) }}</td><td>¥{{ fmt(carryoverUnusableSum) }}</td></tr>
-                <tr><td>− 都度</td><td>¥{{ fmt(extraUsableSum) }}</td><td>¥{{ fmt(extraUnusableSum) }}</td></tr>
-                <tr class="current"><td>合計</td><td>¥{{ fmt(savingsUsable) }}</td><td>¥{{ fmt(savingsUnusable) }}</td></tr>
-              </tbody>
-            </table>
-          </section>
-        </template>
-
-        <button id="reset-template" class="btn ghost full" @click="resetToTemplate">この月をテンプレートで作り直す</button>
+        <div style="padding: 14px 0 4px; text-align: right">
+          <button id="reset-template" class="text-action" @click="resetToTemplate">
+            この月の収入・支出をテンプレートで作り直す
+          </button>
+        </div>
       </template>
     </main>
 
-    <!-- ═════════ 画面3: 推移 ═════════ -->
-    <main v-else class="page" key="trend">
-      <div v-if="isSummaryLoading && allMonthsSummary.length === 0" class="sheet empty">読み込み中…</div>
-
-      <!-- 累計貯金 -->
-      <section class="sheet hero">
-        <div class="hero-label">これまでの貯金（累計）</div>
-        <div class="hero-amount num"><span class="yen">¥</span>{{ fmt(totalCumulativeSavings) }}</div>
-        <div class="split-bar">
-          <div :style="{ width: pctOf(Math.max(totalCumulativeUsableSavings,0), Math.max(totalCumulativeUsableSavings,0) + Math.max(totalCumulativeUnusableSavings,0)) + '%', background: 'var(--usable)' }"></div>
-          <div :style="{ width: pctOf(Math.max(totalCumulativeUnusableSavings,0), Math.max(totalCumulativeUsableSavings,0) + Math.max(totalCumulativeUnusableSavings,0)) + '%', background: 'var(--unusable)' }"></div>
+    <!-- ═════════ 画面3: 貯金（プール残高・繰越・都度収入・都度出費・立替） ═════════ -->
+    <main v-else-if="currentScreen === 'pool'">
+      <!-- 貯金プール残高 -->
+      <section class="hero">
+        <div class="hero-top">
+          <span class="hero-label">現在の貯金残高</span>
+          <span class="sec-meta">月次累計 ＋ 繰越・都度収支</span>
         </div>
-        <div class="legend">
-          <div class="legend-item"><span class="dot" style="background: var(--usable)"></span>使用可 <span class="val num">¥{{ fmt(totalCumulativeUsableSavings) }}</span></div>
-          <div class="legend-item"><span class="dot" style="background: var(--unusable)"></span>使用不可 <span class="val num">¥{{ fmt(totalCumulativeUnusableSavings) }}</span></div>
+        <div class="hero-amount num" :class="{ neg: poolTotalBalance < 0 }">
+          <span class="yen">¥</span>{{ fmt(poolTotalBalance) }}
         </div>
-      </section>
-
-      <!-- 年間 -->
-      <section class="sheet">
-        <div class="sheet-title"><span>{{ currentYear }}年</span><small>{{ yearlySummary.months }}か月分</small></div>
-        <div class="stat-pair">
-          <div class="stat"><div class="label">収入</div><div class="value num">¥{{ fmt(yearlySummary.income) }}</div></div>
-          <div class="stat"><div class="label">貯金</div><div class="value num" :class="{ neg: yearlySummary.savings < 0 }">¥{{ fmt(yearlySummary.savings) }}</div></div>
+        <div class="bar-track">
+          <div :style="{ width: pctOf(Math.max(poolUsableBalance, 0), Math.max(poolUsableBalance, 0) + Math.max(poolUnusableBalance, 0)) + '%', background: 'var(--usable)' }"></div>
+          <div :style="{ width: pctOf(Math.max(poolUnusableBalance, 0), Math.max(poolUsableBalance, 0) + Math.max(poolUnusableBalance, 0)) + '%', background: 'var(--unusable)' }"></div>
         </div>
-        <div class="note num" style="margin-top: 6px" v-if="yearlySummary.income > 0">貯金率 {{ (yearlySummary.savings / yearlySummary.income * 100).toFixed(1) }}%　／　月平均 ¥{{ fmt(Math.round(yearlySummary.savings / Math.max(1, yearlySummary.months))) }}</div>
-      </section>
-
-      <!-- グラフ -->
-      <section class="sheet">
-        <div class="seg small">
-          <button id="chart-monthly" :class="{ on: selectedChartType === 'savings_monthly' }" @click="selectedChartType = 'savings_monthly'">月ごとの貯金</button>
-          <button id="chart-cumulative" :class="{ on: selectedChartType === 'savings_cumulative' }" @click="selectedChartType = 'savings_cumulative'">累計の伸び</button>
-          <button id="chart-extra" :class="{ on: selectedChartType === 'extra_flow' }" @click="selectedChartType = 'extra_flow'">繰越・都度</button>
+        <div class="pair-inline num">
+          <span class="legend-item"><span class="swatch" style="background: var(--usable)"></span>使用可 <b :class="{ neg: poolUsableBalance < 0 }">¥{{ fmt(poolUsableBalance) }}</b></span>
+          <span class="legend-item"><span class="swatch" style="background: var(--unusable)"></span>使用不可 <b :class="{ neg: poolUnusableBalance < 0 }">¥{{ fmt(poolUnusableBalance) }}</b></span>
         </div>
-        <div class="chart-box"><canvas ref="trendChartRef"></canvas></div>
-      </section>
 
-      <!-- 月別一覧 -->
-      <section class="sheet">
-        <div class="sheet-title"><span>月別</span><small>タップでその月へ</small></div>
-        <table class="months num">
-          <thead><tr><th>月</th><th>収入</th><th>支出</th><th>貯金</th></tr></thead>
-          <tbody>
-            <tr v-for="row in monthsDesc" :key="row.month" class="click" :class="{ current: row.month === selectedMonth }" @click="jumpToMonth(row.month)">
-              <td>{{ row.month.replace('-', '/') }}</td>
-              <td>{{ fmtMan(row.income) }}</td>
-              <td>{{ fmtMan(row.expense) }}</td>
-              <td :class="{ neg: row.savings < 0 }">{{ fmtMan(row.savings) }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="note" style="margin-top: 8px">単位: 万円</p>
-      </section>
-
-      <!-- 設定 -->
-      <section class="sheet">
-        <details class="settings">
-          <summary>目標と貯金の割合</summary>
-          <div class="form" style="border: none; margin: 0; padding: 0">
-            <div class="cols">
-              <input id="target-name" class="field" type="text" v-model="targetName" @change="saveSettings" placeholder="目標名">
-              <input id="target-amount" class="field num" type="number" inputmode="numeric" v-model.number="targetAmount" @change="saveSettings" placeholder="目標金額">
-            </div>
-            <div class="btn-row" style="align-items: center">
-              <span class="note" style="flex: none">使用可の割合</span>
-              <input id="usable-ratio" class="field num" type="number" min="0" max="100" v-model.number="usableRatio" @change="saveSettings" style="width: 80px; flex: none; text-align: center">
-              <span class="note">%（使用不可 {{ 100 - usableRatio }}%）</span>
-            </div>
-          </div>
+        <!-- 残高の内訳（折りたたみ） -->
+        <details class="fold">
+          <summary>残高の内訳を表示</summary>
+          <table class="ledger num" style="margin-top: 8px">
+            <thead>
+              <tr><th>内訳</th><th>使用可</th><th>使用不可</th><th>計</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>月次貯金の累計</td>
+                <td>¥{{ fmt(cumMonthlyUsable) }}</td>
+                <td>¥{{ fmt(cumMonthlyUnusable) }}</td>
+                <td>¥{{ fmt(cumMonthlyUsable + cumMonthlyUnusable) }}</td>
+              </tr>
+              <tr>
+                <td>＋ 繰越金</td>
+                <td>¥{{ fmt(carryoverUsableTotal) }}</td>
+                <td>¥{{ fmt(carryoverUnusableTotal) }}</td>
+                <td>¥{{ fmt(carryoverUsableTotal + carryoverUnusableTotal) }}</td>
+              </tr>
+              <tr>
+                <td>＋ 都度収入</td>
+                <td>¥{{ fmt(extraIncomeUsableTotal) }}</td>
+                <td>¥{{ fmt(extraIncomeUnusableTotal) }}</td>
+                <td>¥{{ fmt(extraIncomeUsableTotal + extraIncomeUnusableTotal) }}</td>
+              </tr>
+              <tr>
+                <td>− 都度出費</td>
+                <td class="neg">−¥{{ fmt(extraExpenseUsableTotal) }}</td>
+                <td class="neg">−¥{{ fmt(extraExpenseUnusableTotal) }}</td>
+                <td class="neg">−¥{{ fmt(extraExpenseUsableTotal + extraExpenseUnusableTotal) }}</td>
+              </tr>
+              <tr class="total-row">
+                <td>現在残高</td>
+                <td>¥{{ fmt(poolUsableBalance) }}</td>
+                <td>¥{{ fmt(poolUnusableBalance) }}</td>
+                <td>¥{{ fmt(poolTotalBalance) }}</td>
+              </tr>
+            </tbody>
+          </table>
         </details>
       </section>
 
-      <section class="sheet">
-        <details class="settings">
-          <summary>テンプレート（毎月の初期値）</summary>
-          <div class="seg small">
-            <button :class="{ on: currentTemplateTab === 'expense' }" @click="currentTemplateTab = 'expense'">支出 {{ templateExpenseItems.length }}</button>
-            <button :class="{ on: currentTemplateTab === 'income' }" @click="currentTemplateTab = 'income'">収入 {{ templateIncomeItems.length }}</button>
+      <!-- 未精算の立替がある場合のみ表示 -->
+      <div v-if="unsettledKeigo > 0 || unsettledMayumi > 0" class="notice-bar">
+        <div>
+          <div class="title">未精算の立替（貯金から返金待ち）</div>
+          <div class="num" style="margin-top: 2px; font-weight: 700">
+            <span v-if="unsettledMayumi > 0" style="margin-right: 12px">麻由美へ ¥{{ fmt(unsettledMayumi) }}</span>
+            <span v-if="unsettledKeigo > 0">慶吾へ ¥{{ fmt(unsettledKeigo) }}</span>
           </div>
-          <div v-for="item in (currentTemplateTab === 'expense' ? templateExpenseItems : templateIncomeItems)" :key="item.id" class="item">
-            <div class="body">
-              <span class="title">{{ item.title }}</span>
-              <span v-if="item.type === 'expense'">
-                <span class="row-sub">{{ item.category }}　</span>
-                <button class="chip" :class="payerClass(item.payer)" @click="toggleTemplatePayer(item)">{{ item.payer }}</button>
+        </div>
+        <button class="btn sm outline" @click="poolFilterStatus = (poolFilterStatus === 'unsettled' ? 'all' : 'unsettled')">
+          {{ poolFilterStatus === 'unsettled' ? '全件表示' : '未精算のみ' }}
+        </button>
+      </div>
+
+      <!-- 貯金プールの入出金・繰越一覧 -->
+      <section class="sec">
+        <div class="sec-head" style="align-items: center; margin-bottom: 8px">
+          <span class="sec-title">繰越・都度入出金の履歴</span>
+          <button id="add-pool-btn" class="btn sm" @click="openPoolModal()">＋ 記録する</button>
+        </div>
+
+        <!-- プルダウン絞り込み -->
+        <div class="filter-bar">
+          <select id="filter-pool-type" class="filter-select" v-model="poolFilterType" aria-label="種別で絞り込み">
+            <option value="all">種別: すべて</option>
+            <option value="carryover">繰越のみ</option>
+            <option value="extra_income">都度収入のみ</option>
+            <option value="extra_expense">都度出費のみ</option>
+          </select>
+          <select id="filter-pool-bucket" class="filter-select" v-model="poolFilterBucket" aria-label="口座で絞り込み">
+            <option value="all">口座: すべて</option>
+            <option value="使用可">使用可のみ</option>
+            <option value="使用不可">使用不可のみ</option>
+          </select>
+          <select id="filter-pool-status" class="filter-select" v-model="poolFilterStatus" aria-label="精算状態で絞り込み">
+            <option value="all">状態: すべて</option>
+            <option value="unsettled">未精算のみ</option>
+          </select>
+        </div>
+
+        <div class="filter-summary num">
+          <span>{{ filteredPoolItems.length }} 件</span>
+          <span>
+            {{ poolFilterSummaryLabel }}
+            <b :class="filteredPoolNet >= 0 ? 'pos' : 'neg'">
+              {{ filteredPoolNet >= 0 ? '+' : '−' }}¥{{ fmt(Math.abs(filteredPoolNet)) }}
+            </b>
+          </span>
+        </div>
+
+        <div v-if="filteredPoolItems.length === 0" class="empty-state" style="border-bottom: none; padding: 28px 8px">
+          <p style="margin-bottom: 0">該当する記録はありません</p>
+        </div>
+
+        <div v-else>
+          <div v-for="item in filteredPoolItems" :key="item.id" class="entry-row" @click="openPoolModal(item)">
+            <div class="entry-main">
+              <div class="entry-title-line">
+                <span class="entry-title">{{ item.title }}</span>
+              </div>
+              <div class="entry-meta num">
+                <span>{{ formatDateLabel(item.date) }}</span>
+                <span class="tag">{{ poolTypeLabel(item.type) }}</span>
+                <span class="tag" :class="item.payer === '使用可' ? 'usable' : 'unusable'">{{ item.payer }}</span>
+                <template v-if="item.type === 'extra_expense' && isAdvancePayer(item.advance_payer)">
+                  <span v-if="!item.settled" class="tag unsettled">{{ item.advance_payer }}立替・未精算</span>
+                  <span v-else class="tag">{{ item.advance_payer }}立替・精算済</span>
+                </template>
+                <span v-if="item.memo" style="color: var(--faint)">{{ item.memo }}</span>
+              </div>
+            </div>
+            <div class="entry-right">
+              <button
+                v-if="item.type === 'extra_expense' && isAdvancePayer(item.advance_payer) && !item.settled"
+                type="button"
+                class="settle-btn"
+                @click.stop="markSettled(item)"
+              >
+                精算済にする
+              </button>
+              <span class="entry-amt num" :class="item.type === 'extra_expense' ? 'neg' : 'pos'">
+                {{ item.type === 'extra_expense' ? '−' : '+' }}¥{{ fmt(item.amount) }}
               </span>
             </div>
-            <input type="number" inputmode="numeric" class="amount-input" v-model.number="item.amount" @change="saveTemplateItem(item)">
-            <button class="del" @click="deleteTemplateItem(item.id)" aria-label="削除">×</button>
           </div>
-
-          <button v-if="!showAddTempForm" class="btn ghost full" style="margin-top: 12px" @click="showAddTempForm = true">＋ テンプレートに追加</button>
-          <form v-else @submit.prevent="addTemplateItem" class="form">
-            <div class="cols">
-              <input class="field" type="text" v-model="newTemp.title" placeholder="項目名" required>
-              <input class="field num" type="number" inputmode="numeric" v-model.number="newTemp.amount" placeholder="金額" required>
-            </div>
-            <div class="cols3">
-              <select class="field" v-model="newTemp.type"><option value="expense">支出</option><option value="income">収入</option></select>
-              <select class="field" v-model="newTemp.category"><option v-for="c in CATEGORIES" :key="c">{{ c }}</option></select>
-              <select class="field" v-model="newTemp.payer"><option>慶吾</option><option>麻由美</option><option>共通</option></select>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="btn sub" @click="showAddTempForm = false">やめる</button>
-              <button type="submit" class="btn">追加</button>
-            </div>
-          </form>
-        </details>
-      </section>
-
-      <section class="sheet">
-        <details class="settings">
-          <summary>データ同期（Firebase）</summary>
-          <div class="form" style="border: none; margin: 0; padding: 0">
-            <!-- ログイン済みの場合 -->
-            <div v-if="authUser" style="display: flex; flex-direction: column; gap: 10px;">
-              <div style="display: flex; align-items: center; justify-content: space-between;">
-                <span style="font-size: 13px; color: var(--usable); font-weight: 500;">🔒 ログイン中（保護されています）</span>
-                <button type="button" class="btn sub" style="padding: 4px 10px; font-size: 11px;" @click="handleLogout">ログアウト</button>
-              </div>
-              <p style="font-size: 12px; color: var(--sub); margin: 0; word-break: break-all;">
-                アカウント: {{ authUser.email }}
-              </p>
-              <div class="btn-row" style="margin-top: 4px;">
-                <button type="button" class="btn sub" @click="syncDataFromFirebase">最新データ取得</button>
-                <button type="button" class="btn sub" @click="uploadDataToFirebase">全データアップロード</button>
-              </div>
-              <p class="note">{{ firebaseStatus }}</p>
-            </div>
-
-            <!-- 未ログインの場合 -->
-            <div v-else style="display: flex; flex-direction: column; gap: 8px;">
-              <p style="font-size: 12px; color: var(--ayumi); margin: 0 0 4px 0;">
-                🔒 夫婦共通のアカウントでログインすると安全に同期されます
-              </p>
-              <input class="field" type="email" v-model="authEmail" placeholder="メールアドレス" style="font-size: 13px">
-              <input class="field" type="password" v-model="authPassword" placeholder="パスワード" style="font-size: 13px" @keyup.enter="handleLogin">
-              <div v-if="authError" style="font-size: 12px; color: var(--expense); margin: -2px 0 2px 0;">{{ authError }}</div>
-              <button type="button" class="btn main" :disabled="isAuthLoading" @click="handleLogin" style="width: 100%; margin-top: 2px;">
-                {{ isAuthLoading ? 'ログイン中…' : 'ログイン' }}
-              </button>
-              <p class="note">{{ firebaseStatus }}</p>
-            </div>
-
-            <!-- 高度な設定 (DB URL) -->
-            <details style="margin-top: 12px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 11px;">
-              <summary style="cursor: pointer; color: var(--sub);">高度な設定 (DB URL)</summary>
-              <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 6px;">
-                <input id="firebase-url" class="field" type="text" v-model="firebaseUrl" placeholder="Firebase Realtime DB URL" style="font-size: 11px">
-                <button type="button" class="btn sub" style="padding: 4px 8px; font-size: 11px;" @click="saveFirebaseUrl">URL保存</button>
-              </div>
-            </details>
-          </div>
-        </details>
+        </div>
       </section>
     </main>
 
-    <!-- 下部ナビ -->
+    <!-- ═════════ 画面4: 推移 ═════════ -->
+    <main v-else-if="currentScreen === 'trend'">
+      <!-- 累計貯金 -->
+      <section class="hero">
+        <div class="hero-top">
+          <span class="hero-label">これまでの貯金（現在残高）</span>
+        </div>
+        <div class="hero-amount num" :class="{ neg: poolTotalBalance < 0 }">
+          <span class="yen">¥</span>{{ fmt(poolTotalBalance) }}
+        </div>
+        <div class="bar-track">
+          <div :style="{ width: pctOf(Math.max(poolUsableBalance, 0), Math.max(poolUsableBalance, 0) + Math.max(poolUnusableBalance, 0)) + '%', background: 'var(--usable)' }"></div>
+          <div :style="{ width: pctOf(Math.max(poolUnusableBalance, 0), Math.max(poolUsableBalance, 0) + Math.max(poolUnusableBalance, 0)) + '%', background: 'var(--unusable)' }"></div>
+        </div>
+        <div class="pair-inline num">
+          <span class="legend-item"><span class="swatch" style="background: var(--usable)"></span>使用可 <b>¥{{ fmt(poolUsableBalance) }}</b></span>
+          <span class="legend-item"><span class="swatch" style="background: var(--unusable)"></span>使用不可 <b>¥{{ fmt(poolUnusableBalance) }}</b></span>
+        </div>
+      </section>
+
+      <!-- 年間サマリー -->
+      <section class="sec">
+        <div class="sec-head" style="align-items: center">
+          <select id="trend-year-select" class="inline-select num" v-model="selectedTrendYear" aria-label="年を選択">
+            <option v-for="y in availableYears" :key="y" :value="y">{{ y }}年の集計</option>
+          </select>
+          <span class="sec-meta num">月次記録 {{ yearlySummary.months }} か月分</span>
+        </div>
+
+        <div class="stat-grid num">
+          <div class="stat-item">
+            <div class="k">年間収入（月次）</div>
+            <div class="v">¥{{ fmt(yearlySummary.income) }}</div>
+          </div>
+          <div class="stat-item">
+            <div class="k">年間貯金（月次収支）</div>
+            <div class="v" :class="{ neg: yearlySummary.baseSavings < 0 }">¥{{ fmt(yearlySummary.baseSavings) }}</div>
+          </div>
+        </div>
+
+        <div v-if="yearlySummary.income > 0" class="note num" style="margin-top: 8px">
+          月次貯金率 {{ (yearlySummary.baseSavings / yearlySummary.income * 100).toFixed(1) }}%　／　月平均 ¥{{ fmt(Math.round(yearlySummary.baseSavings / Math.max(1, yearlySummary.months))) }}
+        </div>
+
+        <div class="sub-summary num">
+          <span>別枠（{{ selectedTrendYear }}年）：</span>
+          <span>繰越 <b class="pos">+¥{{ fmt(yearlySummary.carryover) }}</b></span>
+          <span>都度収入 <b class="pos">+¥{{ fmt(yearlySummary.extraIncome) }}</b></span>
+          <span>都度出費 <b class="neg">−¥{{ fmt(yearlySummary.extraExpense) }}</b></span>
+        </div>
+      </section>
+
+      <!-- グラフ（プルダウン切替） -->
+      <section class="sec">
+        <div class="sec-head" style="align-items: center">
+          <span class="sec-title">推移グラフ</span>
+          <select id="chart-type-select" class="filter-select" style="width: auto; min-width: 190px" v-model="selectedChartType" aria-label="グラフ種類">
+            <option value="savings_monthly">月ごとの貯金（月次収支）</option>
+            <option value="savings_cumulative">累計残高の推移（実残高）</option>
+            <option value="carryover_trend">繰越金の推移（月別・累計）</option>
+            <option value="extra_flow">都度収支（繰越・臨時 vs 出費）</option>
+          </select>
+        </div>
+        <div v-if="timelineSummaryList.length === 0" class="note" style="padding: 20px 0; text-align: center">データがありません</div>
+        <div v-else class="chart-box"><canvas ref="trendChartRef"></canvas></div>
+      </section>
+
+      <!-- 月別一覧（純粋な月次収支） -->
+      <section class="sec">
+        <div class="sec-head">
+          <span class="sec-title">月別収支一覧（月次ベース）</span>
+          <span class="sec-meta">単位: 万円 ／ タップで移動</span>
+        </div>
+        <table class="ledger num">
+          <thead>
+            <tr><th>月</th><th>収入</th><th>支出</th><th>月次貯金</th></tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in monthlyRowsDesc"
+              :key="row.month"
+              class="click"
+              :class="{ current: row.month === selectedMonth }"
+              @click="jumpToMonth(row.month)"
+            >
+              <td>{{ row.month.replace('-', '/') }}</td>
+              <td>{{ fmtMan(row.income) }}</td>
+              <td>{{ fmtMan(row.expense) }}</td>
+              <td :class="{ neg: row.baseSavings < 0 }">{{ fmtMan(row.baseSavings) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+
+    <!-- ═════════ 画面5: 設定（右上アイコンから開く） ═════════ -->
+    <main v-else-if="currentScreen === 'settings'">
+      <div class="tabs-bar">
+        <div class="tabs">
+          <button :class="{ on: settingsTab === 'general' }" @click="settingsTab = 'general'">目標・基本</button>
+          <button :class="{ on: settingsTab === 'template' }" @click="settingsTab = 'template'">テンプレート</button>
+          <button :class="{ on: settingsTab === 'sync' }" @click="settingsTab = 'sync'">データ同期</button>
+        </div>
+      </div>
+
+      <!-- タブ1: 目標・基本設定 -->
+      <section v-if="settingsTab === 'general'" class="sec">
+        <div class="form-stack">
+          <div class="form-row">
+            <label>表示テーマ</label>
+            <div class="choice-group">
+              <button type="button" :class="{ on: theme === 'dark' }" @click="setTheme('dark')">ダーク</button>
+              <button type="button" :class="{ on: theme === 'light' }" @click="setTheme('light')">手帳（ライト）</button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label for="target-name">目標の名前</label>
+            <input id="target-name" class="field" type="text" v-model="targetName" @change="saveSettings" placeholder="例: 沖縄旅行">
+          </div>
+
+          <div class="form-row">
+            <label for="target-amount">目標金額（円）</label>
+            <input id="target-amount" class="field num" type="number" inputmode="numeric" v-model.number="targetAmount" @change="saveSettings" placeholder="400000">
+          </div>
+
+          <div class="form-row">
+            <label for="usable-ratio">毎月の貯金のうち「使用可」に振り分ける割合（%）</label>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <input id="usable-ratio" class="field num" type="number" min="0" max="100" v-model.number="usableRatio" @change="saveSettings" style="width: 100px">
+              <span class="note">使用可 {{ usableRatio }}% ／ 使用不可 {{ 100 - usableRatio }}%</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- タブ2: テンプレート管理 -->
+      <section v-else-if="settingsTab === 'template'" class="sec">
+        <div class="sec-head" style="align-items: center">
+          <div style="display: flex; gap: 10px; align-items: center">
+            <select class="inline-select" v-model="templateSubTab">
+              <option value="expense">支出テンプレート ({{ templateExpenseItems.length }})</option>
+              <option value="income">収入テンプレート ({{ templateIncomeItems.length }})</option>
+            </select>
+          </div>
+          <button class="btn sm" @click="openTemplateModal(templateSubTab)">＋ 追加</button>
+        </div>
+
+        <p class="note" style="margin-bottom: 10px">新しい月を作成するときの初期項目です。行をタップすると編集できます。</p>
+
+        <div v-for="item in (templateSubTab === 'expense' ? templateExpenseItems : templateIncomeItems)" :key="item.id" class="entry-row" @click="openTemplateModal(item.type, item)">
+          <div class="entry-main">
+            <div class="entry-title-line">
+              <span class="entry-title">{{ item.title }}</span>
+            </div>
+            <div v-if="item.type === 'expense'" class="entry-meta">
+              <span>{{ item.category }}</span>
+            </div>
+          </div>
+          <div class="entry-right">
+            <button v-if="item.type === 'expense'" type="button" class="tag" :class="payerClass(item.payer)" @click.stop="toggleTemplatePayer(item)">
+              {{ item.payer }}
+            </button>
+            <span class="entry-amt num">¥{{ fmt(item.amount) }}</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- タブ3: データ同期・バックアップ -->
+      <section v-else class="sec">
+        <div class="form-stack">
+          <div v-if="authUser" class="form-stack">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line-soft)">
+              <div>
+                <div style="font-size: 13px; font-weight: 700; color: var(--usable)">Firebase 同期中</div>
+                <div class="note" style="word-break: break-all">{{ authUser.email }}</div>
+              </div>
+              <button type="button" class="btn sm outline" @click="handleLogout">ログアウト</button>
+            </div>
+
+            <div class="form-cols-2">
+              <button type="button" class="btn outline" @click="syncDataFromFirebase">最新データを取得</button>
+              <button type="button" class="btn outline" @click="uploadDataToFirebase">全データを送信</button>
+            </div>
+            <p class="note">{{ firebaseStatus }}</p>
+          </div>
+
+          <div v-else class="form-stack">
+            <p class="note">夫婦共通のアカウントでログインすると、端末間でリアルタイムにデータが同期されます。</p>
+            <div class="form-row">
+              <label>メールアドレス</label>
+              <input class="field" type="email" v-model="authEmail" placeholder="example@mail.com">
+            </div>
+            <div class="form-row">
+              <label>パスワード</label>
+              <input class="field" type="password" v-model="authPassword" placeholder="パスワード" @keyup.enter="handleLogin">
+            </div>
+            <div v-if="authError" class="neg" style="font-size: 12px">{{ authError }}</div>
+            <button type="button" class="btn full" :disabled="isAuthLoading" @click="handleLogin">
+              {{ isAuthLoading ? 'ログイン中…' : 'ログイン' }}
+            </button>
+            <p class="note">{{ firebaseStatus }}</p>
+          </div>
+
+          <div style="padding-top: 14px; border-top: 1px solid var(--line)">
+            <div class="sec-title" style="margin-bottom: 8px">バックアップ</div>
+            <button type="button" class="btn outline full" @click="downloadBackupJson">全データをJSONファイルで保存</button>
+          </div>
+
+          <details class="fold" style="padding-top: 8px; border-top: 1px solid var(--line)">
+            <summary>高度な設定（Firebase DB URL）</summary>
+            <div class="form-stack" style="margin-top: 10px">
+              <input id="firebase-url" class="field" type="text" v-model="firebaseUrl" placeholder="Firebase Realtime DB URL" style="font-size: 12px">
+              <button type="button" class="btn sm outline" style="justify-self: start" @click="saveFirebaseUrl">URLを保存</button>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <!-- ═════════ 下部ナビ（4タブ） ═════════ -->
     <nav class="nav" aria-label="画面切替">
       <div class="nav-inner">
-        <button id="nav-month" :class="{ on: currentScreen === 'month' }" @click="currentScreen = 'month'">
-          <svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg>
+        <button id="nav-month" :class="{ on: currentScreen === 'month' }" @click="switchScreen('month')">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="1.5"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
           今月
         </button>
-        <button id="nav-detail" :class="{ on: currentScreen === 'detail' }" @click="currentScreen = 'detail'">
-          <svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+        <button id="nav-detail" :class="{ on: currentScreen === 'detail' }" @click="switchScreen('detail')">
+          <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h1.5M3 12h1.5M3 18h1.5"/></svg>
           明細
         </button>
-        <button id="nav-trend" :class="{ on: currentScreen === 'trend' }" @click="currentScreen = 'trend'">
-          <svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-8"/></svg>
+        <button id="nav-pool" :class="{ on: currentScreen === 'pool' }" @click="switchScreen('pool')">
+          <span v-if="unsettledKeigo > 0 || unsettledMayumi > 0" class="nav-badge"></span>
+          <svg viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><path d="M16 12.5h5"/><circle cx="16.5" cy="12.5" r="0.8" fill="currentColor"/></svg>
+          貯金
+        </button>
+        <button id="nav-trend" :class="{ on: currentScreen === 'trend' }" @click="switchScreen('trend')">
+          <svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M5 15l4.5-4.5 4 3L19 7"/></svg>
           推移
         </button>
       </div>
     </nav>
+
+    <!-- ═════════ モーダル1: 月次明細の追加・編集 ═════════ -->
+    <div v-if="monthlyModal.open" class="sheet-backdrop" @click.self="monthlyModal.open = false">
+      <div class="modal-sheet">
+        <div class="modal-head">
+          <h2>{{ monthlyModal.id ? '明細を編集' : `${monthLabel} に明細を追加` }}</h2>
+          <button class="icon-btn" @click="monthlyModal.open = false" aria-label="閉じる">✕</button>
+        </div>
+        <form @submit.prevent="submitMonthlyModal" class="form-stack">
+          <div class="form-row">
+            <label>区分</label>
+            <div class="choice-group">
+              <button type="button" :class="{ on: monthlyModal.type === 'expense' }" @click="monthlyModal.type = 'expense'">支出</button>
+              <button type="button" :class="{ on: monthlyModal.type === 'income' }" @click="monthlyModal.type = 'income'">収入</button>
+            </div>
+          </div>
+
+          <div class="form-cols-2">
+            <div class="form-row">
+              <label>項目名</label>
+              <input id="monthly-title-input" class="field" type="text" v-model="monthlyModal.title" placeholder="例: 食費" required>
+            </div>
+            <div class="form-row">
+              <label>金額（円）</label>
+              <input id="monthly-amount-input" class="field num" type="number" inputmode="numeric" v-model.number="monthlyModal.amount" placeholder="0" required>
+            </div>
+          </div>
+
+          <div v-if="monthlyModal.type === 'expense'" class="form-cols-2">
+            <div class="form-row">
+              <label>カテゴリ</label>
+              <select class="field" v-model="monthlyModal.category">
+                <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>担当</label>
+              <select class="field" v-model="monthlyModal.payer">
+                <option value="共通">共通</option>
+                <option value="麻由美">麻由美</option>
+                <option value="慶吾">慶吾</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-foot">
+            <button v-if="monthlyModal.id" type="button" class="btn danger" @click="deleteMonthlyFromModal">削除</button>
+            <div class="modal-foot-right">
+              <button type="button" class="btn sub" @click="monthlyModal.open = false">キャンセル</button>
+              <button id="monthly-save-btn" type="submit" class="btn">保存する</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ═════════ モーダル2: 貯金プール（繰越・都度収入・都度出費）追加・編集 ═════════ -->
+    <div v-if="poolModal.open" class="sheet-backdrop" @click.self="poolModal.open = false">
+      <div class="modal-sheet">
+        <div class="modal-head">
+          <h2>{{ poolModal.id ? '貯金の記録を編集' : '貯金の記録を追加' }}</h2>
+          <button class="icon-btn" @click="poolModal.open = false" aria-label="閉じる">✕</button>
+        </div>
+        <form @submit.prevent="submitPoolModal" class="form-stack">
+          <div class="form-row">
+            <label>種別</label>
+            <div class="choice-group">
+              <button type="button" :class="{ on: poolModal.type === 'carryover' }" @click="poolModal.type = 'carryover'">繰越 (+)</button>
+              <button type="button" :class="{ on: poolModal.type === 'extra_income' }" @click="poolModal.type = 'extra_income'">都度収入 (+)</button>
+              <button type="button" :class="{ on: poolModal.type === 'extra_expense' }" @click="poolModal.type = 'extra_expense'">都度出費 (−)</button>
+            </div>
+          </div>
+
+          <div class="form-cols-2">
+            <div class="form-row">
+              <label>日付</label>
+              <input id="pool-date-input" class="field num" type="date" v-model="poolModal.date" required>
+            </div>
+            <div class="form-row">
+              <label>{{ poolModal.type === 'extra_expense' ? '引き出す貯金' : '入れる貯金' }}</label>
+              <select id="pool-bucket-input" class="field" v-model="poolModal.payer">
+                <option value="使用可">使用可</option>
+                <option value="使用不可">使用不可</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-cols-2">
+            <div class="form-row">
+              <label>名目</label>
+              <input
+                id="pool-title-input"
+                class="field"
+                type="text"
+                v-model="poolModal.title"
+                :placeholder="poolModal.type === 'carryover' ? '例: 食費の余り' : poolModal.type === 'extra_income' ? '例: 不用品売却' : '例: 家電・旅行'"
+                required
+              >
+            </div>
+            <div class="form-row">
+              <label>金額（円）</label>
+              <input id="pool-amount-input" class="field num" type="number" inputmode="numeric" v-model.number="poolModal.amount" placeholder="0" required>
+            </div>
+          </div>
+
+          <!-- 都度出費のときのみ立替設定 -->
+          <template v-if="poolModal.type === 'extra_expense'">
+            <div class="form-cols-2">
+              <div class="form-row">
+                <label>支払い・立替</label>
+                <select id="pool-advance-input" class="field" v-model="poolModal.advance_payer" @change="onAdvancePayerChange">
+                  <option value="">口座から直接</option>
+                  <option value="麻由美">麻由美が立替</option>
+                  <option value="慶吾">慶吾が立替</option>
+                </select>
+              </div>
+              <div v-if="isAdvancePayer(poolModal.advance_payer)" class="form-row">
+                <label>精算状態</label>
+                <select id="pool-settled-input" class="field" v-model="poolModal.settled">
+                  <option :value="false">未精算（返金待ち）</option>
+                  <option :value="true">精算済</option>
+                </select>
+              </div>
+            </div>
+          </template>
+
+          <div class="form-row">
+            <label>メモ（任意）</label>
+            <input class="field" type="text" v-model="poolModal.memo" placeholder="補足があれば入力">
+          </div>
+
+          <div class="modal-foot">
+            <button v-if="poolModal.id" type="button" class="btn danger" @click="deletePoolFromModal">削除</button>
+            <div class="modal-foot-right">
+              <button type="button" class="btn sub" @click="poolModal.open = false">キャンセル</button>
+              <button id="pool-save-btn" type="submit" class="btn">保存する</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ═════════ モーダル3: テンプレート項目の追加・編集 ═════════ -->
+    <div v-if="templateModal.open" class="sheet-backdrop" @click.self="templateModal.open = false">
+      <div class="modal-sheet">
+        <div class="modal-head">
+          <h2>{{ templateModal.id ? 'テンプレートを編集' : 'テンプレートに追加' }}</h2>
+          <button class="icon-btn" @click="templateModal.open = false" aria-label="閉じる">✕</button>
+        </div>
+        <form @submit.prevent="submitTemplateModal" class="form-stack">
+          <div class="form-row">
+            <label>区分</label>
+            <div class="choice-group">
+              <button type="button" :class="{ on: templateModal.type === 'expense' }" @click="templateModal.type = 'expense'">支出</button>
+              <button type="button" :class="{ on: templateModal.type === 'income' }" @click="templateModal.type = 'income'">収入</button>
+            </div>
+          </div>
+
+          <div class="form-cols-2">
+            <div class="form-row">
+              <label>項目名</label>
+              <input class="field" type="text" v-model="templateModal.title" placeholder="項目名" required>
+            </div>
+            <div class="form-row">
+              <label>初期金額（円）</label>
+              <input class="field num" type="number" inputmode="numeric" v-model.number="templateModal.amount" placeholder="0" required>
+            </div>
+          </div>
+
+          <div v-if="templateModal.type === 'expense'" class="form-cols-2">
+            <div class="form-row">
+              <label>カテゴリ</label>
+              <select class="field" v-model="templateModal.category">
+                <option v-for="c in CATEGORIES" :key="c" :value="c">{{ c }}</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>担当</label>
+              <select class="field" v-model="templateModal.payer">
+                <option value="共通">共通</option>
+                <option value="麻由美">麻由美</option>
+                <option value="慶吾">慶吾</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-foot">
+            <button v-if="templateModal.id" type="button" class="btn danger" @click="deleteTemplateFromModal">削除</button>
+            <div class="modal-foot-right">
+              <button type="button" class="btn sub" @click="templateModal.open = false">キャンセル</button>
+              <button type="submit" class="btn">保存する</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
 
   </div>
 
   <script>
     const { createApp, ref, computed, onMounted, nextTick, watch } = Vue;
 
-    // ローカルDBインスタンス（Supabase互換）
     const db = new LocalDB();
 
-    // 初期データロード（localStorageが空の場合のみ）
     if (!db.hasData() && typeof INITIAL_DATA !== 'undefined') {
       db.loadInitialData(INITIAL_DATA);
     }
 
-    // テーマ（CSS変数）から色を取得
     const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     const themeColors = () => ({
-      usable: cssVar('--usable'), unusable: cssVar('--unusable'), expense: cssVar('--expense'),
-      line: cssVar('--line'), card: cssVar('--card'), sub: cssVar('--sub')
+      usable: cssVar('--usable'),
+      unusable: cssVar('--unusable'),
+      carryover: cssVar('--carryover'),
+      extraIn: cssVar('--extra-in'),
+      expense: cssVar('--expense'),
+      line: cssVar('--line'),
+      sub: cssVar('--sub'),
+      text: cssVar('--text')
     });
     const applyChartDefaults = () => {
+      if (typeof Chart === 'undefined') return;
       Chart.defaults.color = cssVar('--sub');
       Chart.defaults.borderColor = cssVar('--line');
+      Chart.defaults.font.family = "'Zen Maru Gothic', sans-serif";
+      Chart.defaults.font.size = 11;
     };
-    Chart.defaults.font.family = "'Zen Maru Gothic', sans-serif";
-    Chart.defaults.font.size = 12;
     applyChartDefaults();
+
     const CATEGORIES = ['共用費', '必要経費', 'サブスク', '投資', 'その他'];
-    const CATEGORY_COLORS = ['#d4a373', '#8fa9b8', '#b98fa8', '#a3b18a', '#6f6660'];
-    const RING_C = 2 * Math.PI * 48;
+    const CATEGORY_COLORS = ['#c89b6d', '#7fa1b2', '#ae859d', '#8eab7c', '#7a7169'];
+
+    const todayStr = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
 
     createApp({
       setup() {
-        const selectedMonth = ref(new Date().toISOString().substring(0, 7));
-        const items = ref([]);
-        const templateItems = ref([]);
+        const currentMonthDefault = todayStr().substring(0, 7);
+        const selectedMonth = ref(currentMonthDefault);
+        const allRecords = ref([]);
+
         const currentScreen = ref('month');
+        const prevMainScreen = ref('month');
+        const detailTab = ref('expense');
+        const settingsTab = ref('general');
+        const templateSubTab = ref('expense');
         const theme = ref(document.documentElement.getAttribute('data-theme') || 'dark');
-        const currentTab = ref('expense');
-        const showAddForm = ref(false);
         const errorMessage = ref('');
 
+        // 設定値
         const targetName = ref('ハワイ旅行');
         const targetAmount = ref(1000000);
         const usableRatio = ref(40);
 
-        const currentTemplateTab = ref('expense');
-        const showAddTempForm = ref(false);
+        // 貯金画面のフィルタ
+        const poolFilterType = ref('all');
+        const poolFilterBucket = ref('all');
+        const poolFilterStatus = ref('all');
 
-        // Firebase同期・認証
+        // 推移画面の状態
+        const selectedTrendYear = ref(currentMonthDefault.substring(0, 4));
+        const selectedChartType = ref('savings_monthly');
+        const trendChartRef = ref(null);
+        let trendChartInstance = null;
+
+        // Firebase同期・認証状態
         const firebaseUrl = ref(db.getFirebaseUrl());
         const firebaseStatus = ref('接続状況を確認中…');
         const authUser = ref(null);
@@ -826,30 +1797,75 @@
         const authError = ref('');
         const isAuthLoading = ref(false);
 
-        const newItem = ref({ type: 'expense', category: '共用費', title: '', amount: null, payer: '共通' });
-        const newCarryover = ref({ title: '', amount: null, payer: '使用可' });
-        const newExtra = ref({ title: '', amount: null, payer: '使用可' });
-        const newTemp = ref({ type: 'expense', category: '共用費', title: '', amount: null, payer: '共通' });
+        // モーダル状態
+        const monthlyModal = ref({
+          open: false, id: null, type: 'expense', title: '', amount: null, category: '共用費', payer: '共通', date: ''
+        });
+        const poolModal = ref({
+          open: false, id: null, type: 'extra_expense', date: todayStr(), title: '', amount: null, payer: '使用可', advance_payer: '', settled: false, memo: ''
+        });
+        const templateModal = ref({
+          open: false, id: null, type: 'expense', title: '', amount: null, category: '共用費', payer: '共通'
+        });
 
-        const allMonthsSummary = ref([]);
-        const isSummaryLoading = ref(false);
-        const selectedChartType = ref('savings_monthly');
-
-        const trendChartRef = ref(null);
-        const donutChartRef = ref(null);
-        let trendChartInstance = null;
-        let donutChartInstance = null;
-
-        // ── 表示ヘルパー ──
+        // ── ヘルパー ──
         const fmt = (n) => (Number(n) || 0).toLocaleString();
         const fmtMan = (n) => {
           const v = (Number(n) || 0) / 10000;
           return (Math.round(v * 10) / 10).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
         };
-        const pctOf = (v, total) => total > 0 ? Math.max(0, Math.min(100, v / total * 100)) : 0;
+        const pctOf = (v, total) => total > 0 ? Math.max(0, Math.min(100, (v / total) * 100)) : 0;
         const payerClass = (p) => p === '慶吾' ? 'keigo' : p === '麻由美' ? 'ayumi' : 'common';
+        const isAdvancePayer = (p) => p === '慶吾' || p === '麻由美';
+        const poolTypeLabel = (t) => t === 'carryover' ? '繰越' : t === 'extra_income' ? '都度収入' : '都度出費';
+        const formatDateLabel = (d) => {
+          if (!d) return '';
+          return String(d).substring(0, 10).replace(/-/g, '/');
+        };
 
-        const currentYear = computed(() => selectedMonth.value.substring(0, 4));
+        const normalizeRecord = (r) => ({
+          ...r,
+          id: Number(r.id),
+          amount: Number(r.amount) || 0,
+          advance_payer: r.advance_payer || '',
+          settled: r.settled !== undefined ? Boolean(r.settled) : true,
+          memo: r.memo || ''
+        });
+
+        const applySettingsFromRecords = (records) => {
+          const s = records.find(r => r.date === 'settings' && r.title === 'app_settings');
+          if (s) {
+            targetName.value = s.category || 'ハワイ旅行';
+            targetAmount.value = s.amount !== null && s.amount !== undefined ? Number(s.amount) : 1000000;
+            usableRatio.value = s.payer !== null && s.payer !== '' && s.payer !== undefined ? Number(s.payer) : 40;
+          }
+        };
+
+        const loadAllData = async (fromRemote = true) => {
+          errorMessage.value = '';
+          try {
+            const local = db.getLocalRecords().filter(Boolean).map(normalizeRecord);
+            if (local.length > 0 && allRecords.value.length === 0) {
+              allRecords.value = local;
+              applySettingsFromRecords(local);
+            }
+            if (fromRemote) {
+              const fresh = (await db.fetchAll()).filter(Boolean).map(normalizeRecord);
+              allRecords.value = fresh;
+              applySettingsFromRecords(fresh);
+              if (!fresh.some(r => r.date === 'settings' && r.title === 'app_settings')) {
+                const { data } = await db.from('records').insert([{
+                  date: 'settings', title: 'app_settings', category: targetName.value, amount: targetAmount.value, payer: String(usableRatio.value), type: 'setting'
+                }]).select();
+                if (data && data[0]) allRecords.value.push(normalizeRecord(data[0]));
+              }
+            }
+          } catch (e) {
+            errorMessage.value = e.message;
+          }
+        };
+
+        // ── ナビゲーション・月操作 ──
         const monthLabel = computed(() => {
           const [y, m] = selectedMonth.value.split('-');
           return `${y}年${Number(m)}月`;
@@ -859,277 +1875,72 @@
           const [y, m] = selectedMonth.value.split('-').map(Number);
           const d = new Date(y, m - 1 + delta, 1);
           selectedMonth.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-          fetchMonthData();
+        };
+
+        const switchScreen = (screen) => {
+          currentScreen.value = screen;
+          prevMainScreen.value = screen;
+          window.scrollTo({ top: 0 });
+        };
+
+        const toggleSettings = () => {
+          if (currentScreen.value === 'settings') {
+            currentScreen.value = prevMainScreen.value || 'month';
+          } else {
+            prevMainScreen.value = currentScreen.value;
+            currentScreen.value = 'settings';
+          }
+          window.scrollTo({ top: 0 });
+        };
+
+        const closeSettings = () => {
+          currentScreen.value = prevMainScreen.value || 'month';
+          window.scrollTo({ top: 0 });
         };
 
         const jumpToMonth = (month) => {
           selectedMonth.value = month;
-          fetchMonthData();
-          currentScreen.value = 'month';
-          window.scrollTo({ top: 0 });
+          switchScreen('month');
         };
 
-        const fetchSettings = async () => {
-          try {
-            const { data } = await db.from('records').select('*').eq('date', 'settings').eq('title', 'app_settings');
-            if (data && data.length > 0) {
-              const row = data[0];
-              targetName.value = row.category || 'ハワイ旅行';
-              targetAmount.value = row.amount !== null ? Number(row.amount) : 1000000;
-              usableRatio.value = row.payer !== null && row.payer !== '' ? Number(row.payer) : 40;
-            } else {
-              await db.from('records').insert([{
-                date: 'settings', title: 'app_settings', category: 'ハワイ旅行', amount: 1000000, payer: '40', type: 'setting'
-              }]);
-            }
-          } catch (e) { console.error('Settings fetch error:', e); }
-        };
+        // ── データ分類（単一ソースから導出） ──
+        const monthItems = computed(() =>
+          allRecords.value.filter(r =>
+            r.date &&
+            r.date !== 'template' &&
+            r.date !== 'settings' &&
+            String(r.date).startsWith(selectedMonth.value) &&
+            (r.type === 'income' || r.type === 'expense')
+          )
+        );
 
-        const saveSettings = async () => {
-          try {
-            const { data } = await db.from('records').select('id').eq('date', 'settings').eq('title', 'app_settings');
-            if (data && data.length > 0) {
-              await db.from('records').update({
-                category: targetName.value,
-                amount: Number(targetAmount.value) || 0,
-                payer: String(usableRatio.value)
-              }).eq('id', data[0].id);
-            } else {
-              await db.from('records').insert([{
-                date: 'settings', title: 'app_settings', category: targetName.value, amount: Number(targetAmount.value) || 0, payer: String(usableRatio.value), type: 'setting'
-              }]);
-            }
-            await refreshSummary();
-          } catch (e) { console.error('Settings save error:', e); }
-        };
+        const incomeItems = computed(() => monthItems.value.filter(i => i.type === 'income'));
+        const expenseItems = computed(() => monthItems.value.filter(i => i.type === 'expense'));
 
-        const renderDonutChart = async () => {
-          await nextTick();
-          if (!donutChartRef.value) return;
-          if (donutChartInstance) donutChartInstance.destroy();
-          donutChartInstance = null;
-
-          const data = CATEGORIES.map(c => expenseItems.value.filter(i => i.category === c).reduce((sum, i) => sum + (Number(i.amount) || 0), 0));
-          if (data.every(d => d === 0)) return;
-
-          donutChartInstance = new Chart(donutChartRef.value, {
-            type: 'doughnut',
-            data: {
-              labels: CATEGORIES,
-              datasets: [{ data, backgroundColor: CATEGORY_COLORS, borderWidth: 3, borderColor: cssVar('--card'), hoverOffset: 4 }]
-            },
-            options: {
-              responsive: true, maintainAspectRatio: false, cutout: '72%',
-              plugins: {
-                legend: { display: false },
-                tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ¥${ctx.parsed.toLocaleString()}` } }
-              }
-            }
-          });
-        };
-
-        const yenTick = (v) => {
-          const abs = Math.abs(v);
-          return abs >= 10000 ? `${(v / 10000).toLocaleString()}万` : v.toLocaleString();
-        };
-
-        const renderTrendChart = async () => {
-          await nextTick();
-          if (!trendChartRef.value) return;
-          if (trendChartInstance) trendChartInstance.destroy();
-
-          const COLORS = themeColors();
-          const rows = allMonthsSummary.value;
-          const labels = rows.map(m => `${Number(m.month.substring(5))}月`);
-          const fullLabels = rows.map(m => m.month.replace('-', '/'));
-          let type = 'bar';
-          let datasets = [];
-          let stacked = false;
-
-          if (selectedChartType.value === 'savings_monthly') {
-            stacked = true;
-            datasets = [
-              { label: '使用可', data: rows.map(m => m.finalUsable), backgroundColor: COLORS.usable, borderRadius: 3, maxBarThickness: 22 },
-              { label: '使用不可', data: rows.map(m => m.finalUnusable), backgroundColor: COLORS.unusable, borderRadius: 3, maxBarThickness: 22 }
-            ];
-          } else if (selectedChartType.value === 'savings_cumulative') {
-            type = 'line';
-            stacked = true;
-            datasets = [
-              { label: '使用可', data: rows.map(m => m.cumUsable), borderColor: COLORS.usable, backgroundColor: COLORS.usable + '59', fill: 'origin', tension: 0.3, pointRadius: 0, borderWidth: 2 },
-              { label: '使用不可', data: rows.map(m => m.cumUnusable), borderColor: COLORS.unusable, backgroundColor: COLORS.unusable + '4d', fill: '-1', tension: 0.3, pointRadius: 0, borderWidth: 2 }
-            ];
-          } else {
-            datasets = [
-              { label: '繰越 (+)', data: rows.map(m => m.carryover), backgroundColor: COLORS.usable, borderRadius: 3, maxBarThickness: 22 },
-              { label: '都度 (−)', data: rows.map(m => -m.extraExpense), backgroundColor: COLORS.expense, borderRadius: 3, maxBarThickness: 22 }
-            ];
-            stacked = true;
-          }
-
-          trendChartInstance = new Chart(trendChartRef.value, {
-            type,
-            data: { labels, datasets },
-            options: {
-              responsive: true, maintainAspectRatio: false,
-              interaction: { mode: 'index', intersect: false },
-              plugins: {
-                legend: { position: 'top', align: 'end', labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true, pointStyle: 'circle' } },
-                tooltip: {
-                  callbacks: {
-                    title: (ctx) => fullLabels[ctx[0].dataIndex],
-                    label: (ctx) => ` ${ctx.dataset.label}: ¥${Math.abs(ctx.parsed.y).toLocaleString()}`,
-                    footer: (ctx) => {
-                      if (selectedChartType.value === 'extra_flow') return '';
-                      const sum = ctx.reduce((s, c) => s + c.parsed.y, 0);
-                      return `合計: ¥${sum.toLocaleString()}`;
-                    }
-                  }
-                }
-              },
-              scales: {
-                x: { stacked, grid: { display: false } },
-                y: { stacked, beginAtZero: true, ticks: { callback: yenTick }, grid: { color: COLORS.line } }
-              }
-            }
-          });
-        };
-
-        const fetchAllMonthsSummary = async () => {
-          isSummaryLoading.value = true;
-          try {
-            const { data, error } = await db.from('records').select('*').neq('date', 'template').neq('date', 'settings');
-            if (error || !data) return;
-
-            const grouped = {};
-            data.forEach(item => {
-              if (!item.date || item.date === 'template' || item.date === 'settings') return;
-              const month = item.date.substring(0, 7);
-              if (!/^\d{4}-\d{2}$/.test(month)) return;
-
-              if (!grouped[month]) {
-                grouped[month] = { month, income: 0, keigoSum: 0, mayumiSum: 0, commonSum: 0, carryoverUsable: 0, carryoverUnusable: 0, extraUsable: 0, extraUnusable: 0 };
-              }
-              if (item.type === 'income') grouped[month].income += Number(item.amount) || 0;
-              else if (item.type === 'expense') {
-                if (item.payer === '慶吾') grouped[month].keigoSum += Number(item.amount) || 0;
-                if (item.payer === '麻由美') grouped[month].mayumiSum += Number(item.amount) || 0;
-                if (item.payer === '共通') grouped[month].commonSum += Number(item.amount) || 0;
-              }
-              else if (item.type === 'carryover') {
-                if (item.payer === '使用可') grouped[month].carryoverUsable += Number(item.amount) || 0;
-                if (item.payer === '使用不可') grouped[month].carryoverUnusable += Number(item.amount) || 0;
-              }
-              else if (item.type === 'extra_expense') {
-                if (item.payer === '使用可') grouped[month].extraUsable += Number(item.amount) || 0;
-                if (item.payer === '使用不可') grouped[month].extraUnusable += Number(item.amount) || 0;
-              }
-            });
-
-            const ratio = usableRatio.value || 40;
-            const result = Object.values(grouped).map(m => {
-              const keigoShare = Math.ceil(m.keigoSum / 1000) * 1000;
-              const mayumiShare = Math.ceil(m.mayumiSum / 1000) * 1000;
-              const totalExpense = keigoShare + mayumiShare + m.commonSum;
-              const baseSavings = m.income - totalExpense;
-
-              const baseUsable = Math.round((baseSavings * (ratio / 100)) / 1000) * 1000;
-              const baseUnusable = baseSavings - baseUsable;
-
-              const finalUsable = baseUsable + m.carryoverUsable - m.extraUsable;
-              const finalUnusable = baseUnusable + m.carryoverUnusable - m.extraUnusable;
-
-              return {
-                month: m.month,
-                income: m.income,
-                expense: totalExpense,
-                carryover: m.carryoverUsable + m.carryoverUnusable,
-                extraExpense: m.extraUsable + m.extraUnusable,
-                savings: finalUsable + finalUnusable,
-                finalUsable: finalUsable,
-                finalUnusable: finalUnusable
-              };
-            });
-
-            result.sort((a, b) => a.month.localeCompare(b.month));
-
-            let runningUsable = 0;
-            let runningUnusable = 0;
-            const resultWithCum = result.map(r => {
-              runningUsable += r.finalUsable;
-              runningUnusable += r.finalUnusable;
-              return {
-                ...r,
-                cumUsable: runningUsable,
-                cumUnusable: runningUnusable,
-                cumTotal: runningUsable + runningUnusable
-              };
-            });
-
-            allMonthsSummary.value = resultWithCum;
-          } catch (e) {
-            console.error(e);
-          } finally {
-            isSummaryLoading.value = false;
-          }
-        };
-
-        // 集計を再計算し、推移画面表示中ならグラフも更新
-        const refreshSummary = async () => {
-          await fetchAllMonthsSummary();
-          if (currentScreen.value === 'trend') renderTrendChart();
-        };
-
-        const fetchMonthData = async () => {
-          errorMessage.value = '';
-          try {
-            const { data } = await db.from('records').select('*').eq('date', `${selectedMonth.value}-01`);
-            if (data && data.length > 0) {
-              items.value = data.map(d => ({ ...d, amount: Number(d.amount) }));
-            } else {
-              items.value = [];
-            }
-          } catch (e) { errorMessage.value = e.message; }
-        };
-
-        const resetToTemplate = async () => {
-          if (items.value.length > 0) {
-            if (!confirm(`${monthLabel.value} のデータをテンプレートで上書きしますか？`)) return;
-          }
-          await db.from('records').delete().eq('date', `${selectedMonth.value}-01`);
-
-          const { data: tempRecords } = await db.from('records').select('*').eq('date', 'template');
-          if (tempRecords && tempRecords.length > 0) {
-            const newRecords = tempRecords.map(t => ({
-              type: t.type, category: t.category, title: t.title, amount: t.amount, payer: t.payer, date: `${selectedMonth.value}-01`
-            }));
-            const { data: created } = await db.from('records').insert(newRecords).select();
-            if (created) items.value = created.map(d => ({ ...d, amount: Number(d.amount) }));
-          } else {
-            items.value = [];
-          }
-          await refreshSummary();
-        };
-
-        onMounted(async () => {
-          await fetchSettings();
-          await fetchMonthData();
-          await fetchAllMonthsSummary();
-          const { data } = await db.from('records').select('*').eq('date', 'template');
-          if (data) templateItems.value = data.map(d => ({ ...d, amount: Number(d.amount) }));
-        });
-
-        const incomeItems = computed(() => items.value.filter(i => i.type === 'income'));
-        const expenseItems = computed(() => items.value.filter(i => i.type === 'expense'));
-        const carryoverItems = computed(() => items.value.filter(i => i.type === 'carryover'));
-        const extraExpenseItems = computed(() => items.value.filter(i => i.type === 'extra_expense'));
+        const templateItems = computed(() => allRecords.value.filter(r => r.date === 'template'));
         const templateIncomeItems = computed(() => templateItems.value.filter(t => t.type === 'income'));
         const templateExpenseItems = computed(() => templateItems.value.filter(t => t.type === 'expense'));
 
-        const totalIncome = computed(() => incomeItems.value.reduce((sum, i) => sum + (Number(i.amount) || 0), 0));
-        const commonSum = computed(() => expenseItems.value.filter(i => i.payer === '共通').reduce((sum, i) => sum + (Number(i.amount) || 0), 0));
-        const keigoSum = computed(() => expenseItems.value.filter(i => i.payer === '慶吾').reduce((sum, i) => sum + (Number(i.amount) || 0), 0));
-        const mayumiSum = computed(() => expenseItems.value.filter(i => i.payer === '麻由美').reduce((sum, i) => sum + (Number(i.amount) || 0), 0));
+        const poolItems = computed(() =>
+          allRecords.value
+            .filter(r =>
+              r.date &&
+              r.date !== 'template' &&
+              r.date !== 'settings' &&
+              (r.type === 'carryover' || r.type === 'extra_income' || r.type === 'extra_expense')
+            )
+            .slice()
+            .sort((a, b) => {
+              const cmp = String(b.date).localeCompare(String(a.date));
+              return cmp !== 0 ? cmp : (Number(b.id) || 0) - (Number(a.id) || 0);
+            })
+        );
+
+        // ── 今月の収支計算（純粋な月次のみ） ──
+        const totalIncome = computed(() => incomeItems.value.reduce((s, i) => s + (Number(i.amount) || 0), 0));
+        const commonSum = computed(() => expenseItems.value.filter(i => i.payer === '共通').reduce((s, i) => s + (Number(i.amount) || 0), 0));
+        const keigoSum = computed(() => expenseItems.value.filter(i => i.payer === '慶吾').reduce((s, i) => s + (Number(i.amount) || 0), 0));
+        const mayumiSum = computed(() => expenseItems.value.filter(i => i.payer === '麻由美').reduce((s, i) => s + (Number(i.amount) || 0), 0));
         const keigoShare = computed(() => Math.ceil(keigoSum.value / 1000) * 1000);
         const mayumiShare = computed(() => Math.ceil(mayumiSum.value / 1000) * 1000);
         const totalExpense = computed(() => keigoShare.value + mayumiShare.value + commonSum.value);
@@ -1139,23 +1950,13 @@
         const baseSavingsUsable = computed(() => Math.round((baseSavings.value * (usableRatio.value / 100)) / 1000) * 1000);
         const baseSavingsUnusable = computed(() => baseSavings.value - baseSavingsUsable.value);
 
-        const carryoverUsableSum = computed(() => carryoverItems.value.filter(i => i.payer === '使用可').reduce((sum, i) => sum + (Number(i.amount) || 0), 0));
-        const carryoverUnusableSum = computed(() => carryoverItems.value.filter(i => i.payer === '使用不可').reduce((sum, i) => sum + (Number(i.amount) || 0), 0));
-        const extraUsableSum = computed(() => extraExpenseItems.value.filter(i => i.payer === '使用可').reduce((sum, i) => sum + (Number(i.amount) || 0), 0));
-        const extraUnusableSum = computed(() => extraExpenseItems.value.filter(i => i.payer === '使用不可').reduce((sum, i) => sum + (Number(i.amount) || 0), 0));
-
-        const savingsUsable = computed(() => baseSavingsUsable.value + carryoverUsableSum.value - extraUsableSum.value);
-        const savingsUnusable = computed(() => baseSavingsUnusable.value + carryoverUnusableSum.value - extraUnusableSum.value);
-        const savings = computed(() => savingsUsable.value + savingsUnusable.value);
-
-        // 収入の行き先（収入 = 麻由美 + 慶吾 + 共通 + 残り）
         const flowSegments = computed(() => {
           const rest = Math.max(0, baseSavings.value);
           const segs = [
             { key: 'ayumi', label: '麻由美の取り分', value: mayumiShare.value, color: 'var(--ayumi)' },
             { key: 'keigo', label: '慶吾の取り分', value: keigoShare.value, color: 'var(--keigo)' },
             { key: 'common', label: '共通の支出', value: commonSum.value, color: 'var(--common)' },
-            { key: 'rest', label: '残り（貯金へ）', value: rest, color: 'var(--usable)' }
+            { key: 'rest', label: '貯金へ（月次残り）', value: rest, color: 'var(--usable)' }
           ];
           const base = Math.max(totalIncome.value, totalExpense.value);
           return segs.map(s => ({ ...s, pct: pctOf(s.value, base) }));
@@ -1163,148 +1964,643 @@
 
         const categoryBreakdown = computed(() => {
           const total = expenseRawTotal.value;
-          return CATEGORIES.map((name, idx) => {
+          const known = [...CATEGORIES];
+          expenseItems.value.forEach(i => { if (i.category && !known.includes(i.category)) known.push(i.category); });
+          return known.map((name, idx) => {
             const value = expenseItems.value.filter(i => i.category === name).reduce((s, i) => s + (Number(i.amount) || 0), 0);
-            return { name, value, color: CATEGORY_COLORS[idx], pct: pctOf(value, total) };
+            return { name, value, color: CATEGORY_COLORS[idx % CATEGORY_COLORS.length], pct: pctOf(value, total) };
           }).filter(c => c.value > 0).sort((a, b) => b.value - a.value);
         });
 
         const expenseGroups = computed(() => {
           const names = [...CATEGORIES];
-          expenseItems.value.forEach(i => { if (!names.includes(i.category)) names.push(i.category); });
+          expenseItems.value.forEach(i => { if (i.category && !names.includes(i.category)) names.push(i.category); });
           return names.map(name => {
             const list = expenseItems.value.filter(i => i.category === name);
             return { name, items: list, total: list.reduce((s, i) => s + (Number(i.amount) || 0), 0) };
           }).filter(g => g.items.length > 0);
         });
 
-        const yearlySummary = computed(() => {
-          const months = allMonthsSummary.value.filter(m => m.month.startsWith(currentYear.value));
-          return {
-            months: months.length,
-            income: months.reduce((s, m) => s + m.income, 0),
-            savings: months.reduce((s, m) => s + m.savings, 0)
-          };
+        // ── 全期間の月次・貯金プール集計（既存データと1円もズレない計算） ──
+        const timelineSummaryList = computed(() => {
+          const grouped = {};
+          allRecords.value.forEach(item => {
+            if (!item.date || item.date === 'template' || item.date === 'settings') return;
+            const month = String(item.date).substring(0, 7);
+            if (!/^\d{4}-\d{2}$/.test(month)) return;
+
+            if (!grouped[month]) {
+              grouped[month] = {
+                month,
+                hasMonthly: false,
+                income: 0,
+                keigoSum: 0,
+                mayumiSum: 0,
+                commonSum: 0,
+                carryoverUsable: 0,
+                carryoverUnusable: 0,
+                extraIncomeUsable: 0,
+                extraIncomeUnusable: 0,
+                extraExpenseUsable: 0,
+                extraExpenseUnusable: 0
+              };
+            }
+            const g = grouped[month];
+            const amt = Number(item.amount) || 0;
+
+            if (item.type === 'income') {
+              g.hasMonthly = true;
+              g.income += amt;
+            } else if (item.type === 'expense') {
+              g.hasMonthly = true;
+              if (item.payer === '慶吾') g.keigoSum += amt;
+              else if (item.payer === '麻由美') g.mayumiSum += amt;
+              else if (item.payer === '共通') g.commonSum += amt;
+            } else if (item.type === 'carryover') {
+              if (item.payer === '使用可') g.carryoverUsable += amt;
+              else if (item.payer === '使用不可') g.carryoverUnusable += amt;
+            } else if (item.type === 'extra_income') {
+              if (item.payer === '使用可') g.extraIncomeUsable += amt;
+              else if (item.payer === '使用不可') g.extraIncomeUnusable += amt;
+            } else if (item.type === 'extra_expense') {
+              if (item.payer === '使用可') g.extraExpenseUsable += amt;
+              else if (item.payer === '使用不可') g.extraExpenseUnusable += amt;
+            }
+          });
+
+          const ratio = Number(usableRatio.value);
+          const validRatio = Number.isFinite(ratio) ? ratio : 40;
+
+          const sorted = Object.values(grouped).sort((a, b) => a.month.localeCompare(b.month));
+
+          let runningUsable = 0;
+          let runningUnusable = 0;
+          let runningCarryover = 0;
+
+          return sorted.map(m => {
+            const kShare = Math.ceil(m.keigoSum / 1000) * 1000;
+            const mShare = Math.ceil(m.mayumiSum / 1000) * 1000;
+            const exp = kShare + mShare + m.commonSum;
+            const base = m.hasMonthly ? (m.income - exp) : 0;
+            const bUsable = m.hasMonthly ? Math.round((base * (validRatio / 100)) / 1000) * 1000 : 0;
+            const bUnusable = m.hasMonthly ? (base - bUsable) : 0;
+
+            const deltaUsable = bUsable + m.carryoverUsable + m.extraIncomeUsable - m.extraExpenseUsable;
+            const deltaUnusable = bUnusable + m.carryoverUnusable + m.extraIncomeUnusable - m.extraExpenseUnusable;
+
+            runningUsable += deltaUsable;
+            runningUnusable += deltaUnusable;
+            const carryoverMonth = m.carryoverUsable + m.carryoverUnusable;
+            runningCarryover += carryoverMonth;
+
+            return {
+              month: m.month,
+              hasMonthly: m.hasMonthly,
+              income: m.income,
+              expense: exp,
+              baseSavings: base,
+              baseUsable: bUsable,
+              baseUnusable: bUnusable,
+              carryover: carryoverMonth,
+              cumCarryover: runningCarryover,
+              extraIncome: m.extraIncomeUsable + m.extraIncomeUnusable,
+              extraExpense: m.extraExpenseUsable + m.extraExpenseUnusable,
+              cumUsable: runningUsable,
+              cumUnusable: runningUnusable,
+              cumTotal: runningUsable + runningUnusable
+            };
+          });
         });
 
-        const monthsDesc = computed(() => [...allMonthsSummary.value].reverse());
+        const monthlyRowsAsc = computed(() => timelineSummaryList.value.filter(r => r.hasMonthly));
+        const monthlyRowsDesc = computed(() => [...monthlyRowsAsc.value].reverse());
 
-        const totalCumulativeUsableSavings = computed(() => {
-          return allMonthsSummary.value.reduce((s, m) => s + (m.finalUsable || 0), 0);
-        });
+        // 貯金プールの各合計・現在残高
+        const cumMonthlyUsable = computed(() => monthlyRowsAsc.value.reduce((s, m) => s + m.baseUsable, 0));
+        const cumMonthlyUnusable = computed(() => monthlyRowsAsc.value.reduce((s, m) => s + m.baseUnusable, 0));
 
-        const totalCumulativeUnusableSavings = computed(() => {
-          return allMonthsSummary.value.reduce((s, m) => s + (m.finalUnusable || 0), 0);
-        });
+        const carryoverUsableTotal = computed(() => poolItems.value.filter(i => i.type === 'carryover' && i.payer === '使用可').reduce((s, i) => s + i.amount, 0));
+        const carryoverUnusableTotal = computed(() => poolItems.value.filter(i => i.type === 'carryover' && i.payer === '使用不可').reduce((s, i) => s + i.amount, 0));
+        const extraIncomeUsableTotal = computed(() => poolItems.value.filter(i => i.type === 'extra_income' && i.payer === '使用可').reduce((s, i) => s + i.amount, 0));
+        const extraIncomeUnusableTotal = computed(() => poolItems.value.filter(i => i.type === 'extra_income' && i.payer === '使用不可').reduce((s, i) => s + i.amount, 0));
+        const extraExpenseUsableTotal = computed(() => poolItems.value.filter(i => i.type === 'extra_expense' && i.payer === '使用可').reduce((s, i) => s + i.amount, 0));
+        const extraExpenseUnusableTotal = computed(() => poolItems.value.filter(i => i.type === 'extra_expense' && i.payer === '使用不可').reduce((s, i) => s + i.amount, 0));
 
-        const totalCumulativeSavings = computed(() => {
-          return totalCumulativeUsableSavings.value + totalCumulativeUnusableSavings.value;
-        });
+        const poolUsableBalance = computed(() =>
+          cumMonthlyUsable.value + carryoverUsableTotal.value + extraIncomeUsableTotal.value - extraExpenseUsableTotal.value
+        );
+        const poolUnusableBalance = computed(() =>
+          cumMonthlyUnusable.value + carryoverUnusableTotal.value + extraIncomeUnusableTotal.value - extraExpenseUnusableTotal.value
+        );
+        const poolTotalBalance = computed(() => poolUsableBalance.value + poolUnusableBalance.value);
 
         const progressPercent = computed(() => {
           if (!targetAmount.value || targetAmount.value <= 0) return 0;
-          const p = (totalCumulativeUsableSavings.value / targetAmount.value) * 100;
-          return Math.min(100, Math.max(0, p));
+          return Math.min(100, Math.max(0, (poolUsableBalance.value / targetAmount.value) * 100));
         });
 
-        // テーマ切替（ダーク ⇔ 手帳）
-        const toggleTheme = () => {
-          theme.value = theme.value === 'dark' ? 'light' : 'dark';
-          document.documentElement.setAttribute('data-theme', theme.value);
-          localStorage.setItem('kakeibo_theme', theme.value);
+        // 未精算の立替残高（取り分とは独立）
+        const unsettledKeigo = computed(() =>
+          poolItems.value
+            .filter(i => i.type === 'extra_expense' && i.advance_payer === '慶吾' && !i.settled)
+            .reduce((s, i) => s + i.amount, 0)
+        );
+        const unsettledMayumi = computed(() =>
+          poolItems.value
+            .filter(i => i.type === 'extra_expense' && i.advance_payer === '麻由美' && !i.settled)
+            .reduce((s, i) => s + i.amount, 0)
+        );
+
+        // 貯金履歴フィルタ
+        const filteredPoolItems = computed(() =>
+          poolItems.value.filter(item => {
+            if (poolFilterType.value !== 'all' && item.type !== poolFilterType.value) return false;
+            if (poolFilterBucket.value !== 'all' && item.payer !== poolFilterBucket.value) return false;
+            if (poolFilterStatus.value === 'unsettled') {
+              if (!(item.type === 'extra_expense' && isAdvancePayer(item.advance_payer) && !item.settled)) return false;
+            }
+            return true;
+          })
+        );
+
+        const filteredPoolNet = computed(() =>
+          filteredPoolItems.value.reduce((s, item) => {
+            return s + (item.type === 'extra_expense' ? -item.amount : item.amount);
+          }, 0)
+        );
+
+        const poolFilterSummaryLabel = computed(() => {
+          if (poolFilterStatus.value === 'unsettled') return '未精算計 ';
+          if (poolFilterType.value === 'carryover') return '繰越合計 ';
+          if (poolFilterType.value === 'extra_income') return '都度収入計 ';
+          if (poolFilterType.value === 'extra_expense') return '都度出費計 ';
+          return '差引合計 ';
+        });
+
+        // 年間サマリー
+        const availableYears = computed(() => {
+          const years = new Set([currentMonthDefault.substring(0, 4), selectedMonth.value.substring(0, 4)]);
+          timelineSummaryList.value.forEach(m => years.add(m.month.substring(0, 4)));
+          return [...years].sort().reverse();
+        });
+
+        const yearlySummary = computed(() => {
+          const rows = timelineSummaryList.value.filter(m => m.month.startsWith(selectedTrendYear.value));
+          const monthlyOnly = rows.filter(m => m.hasMonthly);
+          return {
+            months: monthlyOnly.length,
+            income: monthlyOnly.reduce((s, m) => s + m.income, 0),
+            baseSavings: monthlyOnly.reduce((s, m) => s + m.baseSavings, 0),
+            carryover: rows.reduce((s, m) => s + m.carryover, 0),
+            extraIncome: rows.reduce((s, m) => s + m.extraIncome, 0),
+            extraExpense: rows.reduce((s, m) => s + m.extraExpense, 0)
+          };
+        });
+
+        // ── 推移グラフ描画 ──
+        const yenTick = (v) => {
+          const abs = Math.abs(v);
+          return abs >= 10000 ? `${(v / 10000).toLocaleString()}万` : v.toLocaleString();
+        };
+
+        const renderTrendChart = async () => {
+          await nextTick();
+          if (!trendChartRef.value || typeof Chart === 'undefined') return;
+          if (trendChartInstance) {
+            trendChartInstance.destroy();
+            trendChartInstance = null;
+          }
+          const COLORS = themeColors();
+
+          if (selectedChartType.value === 'savings_monthly') {
+            const rows = monthlyRowsAsc.value;
+            if (rows.length === 0) return;
+            const labels = rows.map(m => m.month.slice(2).replace('-', '/'));
+            const fullLabels = rows.map(m => m.month.replace('-', '/'));
+            trendChartInstance = new Chart(trendChartRef.value, {
+              type: 'bar',
+              data: {
+                labels,
+                datasets: [
+                  { label: '使用可', data: rows.map(m => m.baseUsable), backgroundColor: COLORS.usable, maxBarThickness: 20 },
+                  { label: '使用不可', data: rows.map(m => m.baseUnusable), backgroundColor: COLORS.unusable, maxBarThickness: 20 }
+                ]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                  legend: { position: 'top', align: 'end', labels: { boxWidth: 10, boxHeight: 10 } },
+                  tooltip: {
+                    callbacks: {
+                      title: (ctx) => fullLabels[ctx[0].dataIndex],
+                      label: (ctx) => ` ${ctx.dataset.label}: ¥${ctx.parsed.y.toLocaleString()}`,
+                      footer: (ctx) => `月次貯金計: ¥${ctx.reduce((s, c) => s + c.parsed.y, 0).toLocaleString()}`
+                    }
+                  }
+                },
+                scales: {
+                  x: { stacked: true, grid: { display: false } },
+                  y: { stacked: true, beginAtZero: true, ticks: { callback: yenTick }, grid: { color: COLORS.line } }
+                }
+              }
+            });
+          } else if (selectedChartType.value === 'savings_cumulative') {
+            const rows = timelineSummaryList.value;
+            if (rows.length === 0) return;
+            const labels = rows.map(m => m.month.slice(2).replace('-', '/'));
+            const fullLabels = rows.map(m => m.month.replace('-', '/'));
+            trendChartInstance = new Chart(trendChartRef.value, {
+              type: 'line',
+              data: {
+                labels,
+                datasets: [
+                  { label: '使用可残高', data: rows.map(m => m.cumUsable), borderColor: COLORS.usable, backgroundColor: COLORS.usable + '38', fill: 'origin', tension: 0.2, pointRadius: 2, borderWidth: 2 },
+                  { label: '使用不可残高', data: rows.map(m => m.cumUnusable), borderColor: COLORS.unusable, backgroundColor: COLORS.unusable + '38', fill: '-1', tension: 0.2, pointRadius: 2, borderWidth: 2 }
+                ]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                  legend: { position: 'top', align: 'end', labels: { boxWidth: 10, boxHeight: 10 } },
+                  tooltip: {
+                    callbacks: {
+                      title: (ctx) => fullLabels[ctx[0].dataIndex],
+                      label: (ctx) => ` ${ctx.dataset.label}: ¥${ctx.parsed.y.toLocaleString()}`,
+                      footer: (ctx) => `総残高: ¥${ctx.reduce((s, c) => s + c.parsed.y, 0).toLocaleString()}`
+                    }
+                  }
+                },
+                scales: {
+                  x: { stacked: true, grid: { display: false } },
+                  y: { stacked: true, beginAtZero: true, ticks: { callback: yenTick }, grid: { color: COLORS.line } }
+                }
+              }
+            });
+          } else if (selectedChartType.value === 'carryover_trend') {
+            const rows = timelineSummaryList.value;
+            if (rows.length === 0) return;
+            const labels = rows.map(m => m.month.slice(2).replace('-', '/'));
+            const fullLabels = rows.map(m => m.month.replace('-', '/'));
+            trendChartInstance = new Chart(trendChartRef.value, {
+              data: {
+                labels,
+                datasets: [
+                  { type: 'bar', label: 'その月の繰越', data: rows.map(m => m.carryover), backgroundColor: COLORS.carryover, maxBarThickness: 20, order: 2 },
+                  { type: 'line', label: '繰越の累計', data: rows.map(m => m.cumCarryover), borderColor: COLORS.usable, backgroundColor: COLORS.usable, tension: 0.2, pointRadius: 2.5, borderWidth: 2, order: 1 }
+                ]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                  legend: { position: 'top', align: 'end', labels: { boxWidth: 10, boxHeight: 10 } },
+                  tooltip: {
+                    callbacks: {
+                      title: (ctx) => fullLabels[ctx[0].dataIndex],
+                      label: (ctx) => ` ${ctx.dataset.label}: ¥${ctx.parsed.y.toLocaleString()}`
+                    }
+                  }
+                },
+                scales: {
+                  x: { grid: { display: false } },
+                  y: { beginAtZero: true, ticks: { callback: yenTick }, grid: { color: COLORS.line } }
+                }
+              }
+            });
+          } else {
+            const rows = timelineSummaryList.value;
+            if (rows.length === 0) return;
+            const labels = rows.map(m => m.month.slice(2).replace('-', '/'));
+            const fullLabels = rows.map(m => m.month.replace('-', '/'));
+            trendChartInstance = new Chart(trendChartRef.value, {
+              type: 'bar',
+              data: {
+                labels,
+                datasets: [
+                  { label: '繰越 (+)', data: rows.map(m => m.carryover), backgroundColor: COLORS.carryover, maxBarThickness: 20 },
+                  { label: '都度収入 (+)', data: rows.map(m => m.extraIncome), backgroundColor: COLORS.extraIn, maxBarThickness: 20 },
+                  { label: '都度出費 (−)', data: rows.map(m => -m.extraExpense), backgroundColor: COLORS.expense, maxBarThickness: 20 }
+                ]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                  legend: { position: 'top', align: 'end', labels: { boxWidth: 10, boxHeight: 10 } },
+                  tooltip: {
+                    callbacks: {
+                      title: (ctx) => fullLabels[ctx[0].dataIndex],
+                      label: (ctx) => ` ${ctx.dataset.label}: ¥${Math.abs(ctx.parsed.y).toLocaleString()}`
+                    }
+                  }
+                },
+                scales: {
+                  x: { stacked: true, grid: { display: false } },
+                  y: { stacked: true, beginAtZero: true, ticks: { callback: yenTick }, grid: { color: COLORS.line } }
+                }
+              }
+            });
+          }
+        };
+
+        watch([currentScreen, selectedChartType, timelineSummaryList], () => {
+          if (currentScreen.value === 'trend') renderTrendChart();
+        });
+
+        // ── テーマ切替 ──
+        const setTheme = (val) => {
+          theme.value = val;
+          document.documentElement.setAttribute('data-theme', val);
+          localStorage.setItem('kakeibo_theme', val);
           const meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', cssVar('--bg'));
           applyChartDefaults();
           if (currentScreen.value === 'trend') renderTrendChart();
-          if (currentScreen.value === 'detail' && currentTab.value === 'expense') renderDonutChart();
         };
 
-        // 画面・タブ切替に応じてグラフを描画
-        watch(currentScreen, async (val) => {
-          if (val === 'trend') { await fetchAllMonthsSummary(); renderTrendChart(); }
-          else if (val === 'detail' && currentTab.value === 'expense') renderDonutChart();
-          window.scrollTo({ top: 0 });
-        });
-        watch(expenseItems, () => { if (currentScreen.value === 'detail' && currentTab.value === 'expense') renderDonutChart(); }, { deep: true });
-        watch(currentTab, (val) => { showAddForm.value = false; if (val === 'expense') renderDonutChart(); });
-        watch(selectedChartType, () => { if (currentScreen.value === 'trend') renderTrendChart(); });
+        const toggleTheme = () => {
+          setTheme(theme.value === 'dark' ? 'light' : 'dark');
+        };
 
-        const saveItem = async (item) => {
-          await db.from('records').update({ amount: item.amount, payer: item.payer }).eq('id', item.id);
-          await refreshSummary();
+        // ── 設定の保存 ──
+        const saveSettings = async () => {
+          const cleanRatio = Math.min(100, Math.max(0, Number(usableRatio.value) || 0));
+          usableRatio.value = cleanRatio;
+          const existing = allRecords.value.find(r => r.date === 'settings' && r.title === 'app_settings');
+          const payload = {
+            category: targetName.value || '目標',
+            amount: Number(targetAmount.value) || 0,
+            payer: String(cleanRatio)
+          };
+          if (existing) {
+            await db.from('records').update(payload).eq('id', existing.id);
+            Object.assign(existing, payload);
+          } else {
+            const { data } = await db.from('records').insert([{
+              date: 'settings', title: 'app_settings', ...payload, type: 'setting'
+            }]).select();
+            if (data && data[0]) allRecords.value.push(normalizeRecord(data[0]));
+          }
+        };
+
+        // ── 月次明細の追加・編集・削除・テンプレート再作成 ──
+        const openMonthlyModal = (defaultType = 'expense', item = null) => {
+          if (item) {
+            monthlyModal.value = {
+              open: true,
+              id: item.id,
+              type: item.type,
+              title: item.title,
+              amount: Number(item.amount),
+              category: item.category || '共用費',
+              payer: item.payer || '共通',
+              date: item.date
+            };
+          } else {
+            monthlyModal.value = {
+              open: true,
+              id: null,
+              type: defaultType,
+              title: '',
+              amount: null,
+              category: '共用費',
+              payer: '共通',
+              date: `${selectedMonth.value}-01`
+            };
+          }
+        };
+
+        const submitMonthlyModal = async () => {
+          const m = monthlyModal.value;
+          if (!m.title.trim() || m.amount === null || m.amount === '' || Number.isNaN(Number(m.amount))) return;
+          const recordData = {
+            type: m.type,
+            title: m.title.trim(),
+            amount: Number(m.amount),
+            category: m.type === 'income' ? '収入' : (m.category || '共用費'),
+            payer: m.type === 'income' ? '共通' : (m.payer || '共通'),
+            date: m.date || `${selectedMonth.value}-01`
+          };
+
+          if (m.id) {
+            await db.from('records').update(recordData).eq('id', m.id);
+            const idx = allRecords.value.findIndex(r => r.id === m.id);
+            if (idx !== -1) allRecords.value[idx] = normalizeRecord({ ...allRecords.value[idx], ...recordData });
+          } else {
+            const { data } = await db.from('records').insert([recordData]).select();
+            if (data && data[0]) allRecords.value.push(normalizeRecord(data[0]));
+          }
+          monthlyModal.value.open = false;
+        };
+
+        const deleteMonthlyFromModal = async () => {
+          const id = monthlyModal.value.id;
+          if (!id || !confirm('この項目を削除しますか？')) return;
+          await db.from('records').delete().eq('id', id);
+          allRecords.value = allRecords.value.filter(r => r.id !== id);
+          monthlyModal.value.open = false;
         };
 
         const togglePayer = async (item) => {
           const payers = ['慶吾', '麻由美', '共通'];
-          item.payer = payers[(payers.indexOf(item.payer) + 1) % payers.length];
-          await saveItem(item);
+          const next = payers[(payers.indexOf(item.payer) + 1) % payers.length];
+          item.payer = next;
+          await db.from('records').update({ payer: next }).eq('id', item.id);
         };
 
-        const openAddForm = (type) => {
-          newItem.value.type = type;
-          showAddForm.value = true;
-        };
-
-        const addNewItem = async () => {
-          if (!newItem.value.title || newItem.value.amount === null || newItem.value.amount === '') {
-            alert('項目名と金額を正しく入力してください。'); return;
+        // 重要: 月次の income / expense だけを入れ替え、同じ月の繰越・都度入出金は絶対に削除しない
+        const resetToTemplate = async () => {
+          if (monthItems.value.length > 0) {
+            if (!confirm(`${monthLabel.value} の収入・支出をテンプレートで作り直しますか？\n（※繰越金や都度入出金の履歴は消えません）`)) return;
           }
-          const { data } = await db.from('records').insert([{ ...newItem.value, date: `${selectedMonth.value}-01` }]).select();
-          if (data) { items.value.push({ ...data[0], amount: Number(data[0].amount) }); newItem.value.title = ''; newItem.value.amount = null; showAddForm.value = false; await refreshSummary(); }
-        };
+          await db.from('records')
+            .delete()
+            .startsWith('date', selectedMonth.value)
+            .in('type', ['income', 'expense']);
 
-        const addCarryoverItem = async () => {
-          if (!newCarryover.value.title || newCarryover.value.amount === null || newCarryover.value.amount === '') {
-            alert('名目と金額を正しく入力してください。'); return;
+          allRecords.value = allRecords.value.filter(r =>
+            !(String(r.date).startsWith(selectedMonth.value) && (r.type === 'income' || r.type === 'expense'))
+          );
+
+          if (templateItems.value.length > 0) {
+            const newPayloads = templateItems.value.map(t => ({
+              type: t.type,
+              category: t.category,
+              title: t.title,
+              amount: Number(t.amount) || 0,
+              payer: t.payer,
+              date: `${selectedMonth.value}-01`
+            }));
+            const { data } = await db.from('records').insert(newPayloads).select();
+            if (data) {
+              data.forEach(d => allRecords.value.push(normalizeRecord(d)));
+            }
           }
-          const { data } = await db.from('records').insert([{ type: 'carryover', category: '繰越金', title: newCarryover.value.title, amount: newCarryover.value.amount, payer: newCarryover.value.payer, date: `${selectedMonth.value}-01` }]).select();
-          if (data) { items.value.push({ ...data[0], amount: Number(data[0].amount) }); newCarryover.value.title = ''; newCarryover.value.amount = null; await refreshSummary(); }
         };
 
-        const addExtraExpenseItem = async () => {
-          if (!newExtra.value.title || newExtra.value.amount === null || newExtra.value.amount === '') {
-            alert('名目と金額を正しく入力してください。'); return;
+        // ── 貯金プール（繰越・都度収入・都度出費・立替）操作 ──
+        const openPoolModal = (item = null) => {
+          if (item) {
+            const adv = isAdvancePayer(item.advance_payer) ? item.advance_payer : '';
+            poolModal.value = {
+              open: true,
+              id: item.id,
+              type: item.type,
+              date: String(item.date).substring(0, 10),
+              title: item.title,
+              amount: Number(item.amount),
+              payer: item.payer === '使用不可' ? '使用不可' : '使用可',
+              advance_payer: adv,
+              settled: adv ? Boolean(item.settled) : true,
+              memo: item.memo || ''
+            };
+          } else {
+            const defaultType = poolFilterType.value !== 'all' ? poolFilterType.value : 'extra_expense';
+            const defaultBucket = poolFilterBucket.value !== 'all' ? poolFilterBucket.value : '使用可';
+            poolModal.value = {
+              open: true,
+              id: null,
+              type: defaultType,
+              date: todayStr(),
+              title: '',
+              amount: null,
+              payer: defaultBucket,
+              advance_payer: '',
+              settled: false,
+              memo: ''
+            };
           }
-          const { data } = await db.from('records').insert([{ type: 'extra_expense', category: '都度出費', title: newExtra.value.title, amount: newExtra.value.amount, payer: newExtra.value.payer, date: `${selectedMonth.value}-01` }]).select();
-          if (data) { items.value.push({ ...data[0], amount: Number(data[0].amount) }); newExtra.value.title = ''; newExtra.value.amount = null; await refreshSummary(); }
         };
 
-        const deleteItem = async (id) => {
-          if (!confirm('削除しますか？')) return;
+        const onAdvancePayerChange = () => {
+          if (isAdvancePayer(poolModal.value.advance_payer) && !poolModal.value.id) {
+            poolModal.value.settled = false;
+          }
+        };
+
+        const submitPoolModal = async () => {
+          const p = poolModal.value;
+          if (!p.title.trim() || p.amount === null || p.amount === '' || Number.isNaN(Number(p.amount)) || !p.date) return;
+
+          const isExp = p.type === 'extra_expense';
+          const hasAdv = isExp && isAdvancePayer(p.advance_payer);
+          const categoryLabel = p.type === 'carryover' ? '繰越金' : p.type === 'extra_income' ? '都度収入' : '都度出費';
+
+          const payload = {
+            type: p.type,
+            category: categoryLabel,
+            date: p.date,
+            title: p.title.trim(),
+            amount: Number(p.amount),
+            payer: p.payer,
+            advance_payer: hasAdv ? p.advance_payer : '',
+            settled: hasAdv ? Boolean(p.settled) : true,
+            memo: (p.memo || '').trim()
+          };
+
+          if (p.id) {
+            await db.from('records').update(payload).eq('id', p.id);
+            const idx = allRecords.value.findIndex(r => r.id === p.id);
+            if (idx !== -1) allRecords.value[idx] = normalizeRecord({ ...allRecords.value[idx], ...payload });
+          } else {
+            const { data } = await db.from('records').insert([payload]).select();
+            if (data && data[0]) allRecords.value.push(normalizeRecord(data[0]));
+          }
+          poolModal.value.open = false;
+        };
+
+        const deletePoolFromModal = async () => {
+          const id = poolModal.value.id;
+          if (!id || !confirm('この記録を削除しますか？')) return;
           await db.from('records').delete().eq('id', id);
-          items.value = items.value.filter(i => i.id !== id);
-          await refreshSummary();
+          allRecords.value = allRecords.value.filter(r => r.id !== id);
+          poolModal.value.open = false;
         };
 
-        const saveTemplateItem = async (t) => { await db.from('records').update({ amount: t.amount, payer: t.payer }).eq('id', t.id); };
+        const markSettled = async (item) => {
+          const payload = { settled: true, settled_at: todayStr() };
+          await db.from('records').update(payload).eq('id', item.id);
+          item.settled = true;
+          item.settled_at = payload.settled_at;
+        };
+
+        // ── テンプレート操作 ──
+        const openTemplateModal = (defaultType = 'expense', item = null) => {
+          if (item) {
+            templateModal.value = {
+              open: true,
+              id: item.id,
+              type: item.type,
+              title: item.title,
+              amount: Number(item.amount),
+              category: item.category || '共用費',
+              payer: item.payer || '共通'
+            };
+          } else {
+            templateModal.value = {
+              open: true,
+              id: null,
+              type: defaultType,
+              title: '',
+              amount: null,
+              category: '共用費',
+              payer: '共通'
+            };
+          }
+        };
+
+        const submitTemplateModal = async () => {
+          const t = templateModal.value;
+          if (!t.title.trim() || t.amount === null || t.amount === '' || Number.isNaN(Number(t.amount))) return;
+          const payload = {
+            type: t.type,
+            title: t.title.trim(),
+            amount: Number(t.amount),
+            category: t.type === 'income' ? '収入' : (t.category || '共用費'),
+            payer: t.type === 'income' ? '共通' : (t.payer || '共通'),
+            date: 'template'
+          };
+          if (t.id) {
+            await db.from('records').update(payload).eq('id', t.id);
+            const idx = allRecords.value.findIndex(r => r.id === t.id);
+            if (idx !== -1) allRecords.value[idx] = normalizeRecord({ ...allRecords.value[idx], ...payload });
+          } else {
+            const { data } = await db.from('records').insert([payload]).select();
+            if (data && data[0]) allRecords.value.push(normalizeRecord(data[0]));
+          }
+          templateModal.value.open = false;
+        };
+
+        const deleteTemplateFromModal = async () => {
+          const id = templateModal.value.id;
+          if (!id || !confirm('テンプレートから削除しますか？')) return;
+          await db.from('records').delete().eq('id', id);
+          allRecords.value = allRecords.value.filter(r => r.id !== id);
+          templateModal.value.open = false;
+        };
+
         const toggleTemplatePayer = async (item) => {
           const payers = ['慶吾', '麻由美', '共通'];
-          item.payer = payers[(payers.indexOf(item.payer) + 1) % payers.length];
-          await saveTemplateItem(item);
-        };
-        const addTemplateItem = async () => {
-          if (!newTemp.value.title || newTemp.value.amount === null || newTemp.value.amount === '') {
-            alert('項目名と金額を正しく入力してください。'); return;
-          }
-          const { data } = await db.from('records').insert([{ ...newTemp.value, date: 'template' }]).select();
-          if (data) { templateItems.value.push({ ...data[0], amount: Number(data[0].amount) }); newTemp.value.title = ''; newTemp.value.amount = null; showAddTempForm.value = false; }
-        };
-        const deleteTemplateItem = async (id) => {
-          if (!confirm('削除しますか？')) return;
-          await db.from('records').delete().eq('id', id);
-          templateItems.value = templateItems.value.filter(t => t.id !== id);
+          const next = payers[(payers.indexOf(item.payer) + 1) % payers.length];
+          item.payer = next;
+          await db.from('records').update({ payer: next }).eq('id', item.id);
         };
 
-        // Firebase Auth 状態監視
+        // ── Firebase 認証・同期・バックアップ ──
         if (typeof firebase !== 'undefined' && firebase.auth) {
           firebase.auth().onAuthStateChanged(async (user) => {
             authUser.value = user;
             if (user) {
-              firebaseStatus.value = '安全に接続されています';
-              // ログイン状態になったら最新データを取得
-              await fetchMonthData();
+              firebaseStatus.value = 'クラウドと同期されています';
+              await loadAllData(true);
             } else {
-              firebaseStatus.value = '未ログイン（この端末のローカルデータのみ）';
+              firebaseStatus.value = '未ログイン（この端末のローカルデータで動作中）';
             }
           });
         }
@@ -1319,20 +2615,17 @@
           try {
             await firebase.auth().signInWithEmailAndPassword(authEmail.value.trim(), authPassword.value);
             authPassword.value = '';
-            firebaseStatus.value = 'ログインしました！';
+            firebaseStatus.value = 'ログインしました';
           } catch (e) {
-            console.error('Login error:', e);
-            let msg = 'ログインに失敗しました';
             if (e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/user-not-found') {
-              msg = 'メールアドレスまたはパスワードが正しくありません';
+              authError.value = 'メールアドレスまたはパスワードが正しくありません';
             } else if (e.code === 'auth/invalid-email') {
-              msg = 'メールアドレスの形式が正しくありません';
+              authError.value = 'メールアドレスの形式が正しくありません';
             } else if (e.code === 'auth/too-many-requests') {
-              msg = '試行回数が多すぎます。少し待ってからお試しください';
+              authError.value = '試行回数が多すぎます。しばらく待ってお試しください';
             } else {
-              msg = `ログインエラー: ${e.message}`;
+              authError.value = `ログインエラー: ${e.message}`;
             }
-            authError.value = msg;
           } finally {
             isAuthLoading.value = false;
           }
@@ -1349,25 +2642,9 @@
         };
 
         const syncDataFromFirebase = async () => {
-          try {
-            firebaseStatus.value = '最新データ取得中…';
-            await fetchMonthData();
-            firebaseStatus.value = '最新データを同期しました！';
-          } catch (e) {
-            firebaseStatus.value = '同期エラー: ' + e.message;
-          }
-        };
-
-        // Firebase設定
-        const saveFirebaseUrl = () => {
-          if (firebaseUrl.value) {
-            db.setFirebaseUrl(firebaseUrl.value);
-            firebaseStatus.value = 'URLを保存しました。';
-          } else {
-            localStorage.removeItem('kakeibo_firebase_url');
-            firebaseUrl.value = db.getFirebaseUrl();
-            firebaseStatus.value = 'デフォルトURLに戻しました。';
-          }
+          firebaseStatus.value = '最新データを取得中…';
+          await loadAllData(true);
+          firebaseStatus.value = db.lastError ? `取得失敗: ${db.lastError}` : '最新データを同期しました';
         };
 
         const uploadDataToFirebase = async () => {
@@ -1376,36 +2653,76 @@
             return;
           }
           try {
-            firebaseStatus.value = 'アップロード中…';
+            firebaseStatus.value = '送信中…';
             await db.uploadToFirebase();
-            firebaseStatus.value = 'アップロード完了。全データを同期しました。';
+            firebaseStatus.value = '全データをクラウドへ送信しました';
           } catch (e) {
             firebaseStatus.value = 'エラー: ' + e.message;
           }
         };
 
+        const saveFirebaseUrl = () => {
+          if (firebaseUrl.value) {
+            db.setFirebaseUrl(firebaseUrl.value);
+            firebaseStatus.value = 'DB URLを保存しました';
+          } else {
+            localStorage.removeItem('kakeibo_firebase_url');
+            firebaseUrl.value = db.getFirebaseUrl();
+            firebaseStatus.value = 'デフォルトURLに戻しました';
+          }
+        };
+
+        const downloadBackupJson = () => {
+          const blob = new Blob([JSON.stringify(allRecords.value, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `kakeibo_backup_${todayStr()}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        };
+
+        onMounted(async () => {
+          await loadAllData(true);
+          // 今月のデータが無く、過去月の記録がある場合は最新の記録月へ初期表示を合わせる
+          if (monthItems.value.length === 0 && monthlyRowsDesc.value.length > 0) {
+            selectedMonth.value = monthlyRowsDesc.value[0].month;
+            selectedTrendYear.value = selectedMonth.value.substring(0, 4);
+          }
+        });
+
         return {
-          CATEGORIES, RING_C, fmt, fmtMan, pctOf, payerClass,
-          selectedMonth, monthLabel, shiftMonth, jumpToMonth, currentScreen, currentTab, theme, toggleTheme,
-          items, templateItems, incomeItems, expenseItems, carryoverItems, extraExpenseItems,
-          totalIncome, totalExpense, expenseRawTotal, commonSum, savings, usableRatio, savingsUsable, savingsUnusable, baseSavingsUsable, baseSavingsUnusable,
-          carryoverUsableSum, carryoverUnusableSum, extraUsableSum, extraUnusableSum, keigoSum, mayumiSum, keigoShare, mayumiShare,
-          flowSegments, categoryBreakdown, expenseGroups,
-          showAddForm, openAddForm, allMonthsSummary, monthsDesc, isSummaryLoading, currentYear, yearlySummary,
-          targetName, targetAmount, totalCumulativeUsableSavings, totalCumulativeUnusableSavings, totalCumulativeSavings, progressPercent, selectedChartType,
-          newItem, newCarryover, newExtra, newTemp, errorMessage,
-          fetchMonthData, resetToTemplate, saveItem, togglePayer, addNewItem, addCarryoverItem, addExtraExpenseItem, deleteItem,
-          saveTemplateItem, addTemplateItem, deleteTemplateItem, saveSettings,
-          currentTemplateTab, showAddTempForm, templateIncomeItems, templateExpenseItems, toggleTemplatePayer,
-          trendChartRef, donutChartRef,
-          firebaseUrl, firebaseStatus, saveFirebaseUrl, uploadDataToFirebase,
-          authUser, authEmail, authPassword, authError, isAuthLoading, handleLogin, handleLogout, syncDataFromFirebase
+          CATEGORIES, fmt, fmtMan, pctOf, payerClass, isAdvancePayer, poolTypeLabel, formatDateLabel,
+          selectedMonth, monthLabel, shiftMonth, jumpToMonth,
+          currentScreen, switchScreen, toggleSettings, closeSettings,
+          detailTab, settingsTab, templateSubTab,
+          theme, setTheme, toggleTheme, errorMessage,
+          monthItems, incomeItems, expenseItems, expenseGroups, categoryBreakdown,
+          totalIncome, totalExpense, expenseRawTotal, commonSum,
+          keigoSum, mayumiSum, keigoShare, mayumiShare,
+          baseSavings, baseSavingsUsable, baseSavingsUnusable, flowSegments,
+          targetName, targetAmount, usableRatio, saveSettings, progressPercent,
+          cumMonthlyUsable, cumMonthlyUnusable,
+          carryoverUsableTotal, carryoverUnusableTotal,
+          extraIncomeUsableTotal, extraIncomeUnusableTotal,
+          extraExpenseUsableTotal, extraExpenseUnusableTotal,
+          poolUsableBalance, poolUnusableBalance, poolTotalBalance,
+          unsettledKeigo, unsettledMayumi,
+          poolFilterType, poolFilterBucket, poolFilterStatus,
+          filteredPoolItems, filteredPoolNet, poolFilterSummaryLabel,
+          timelineSummaryList, monthlyRowsDesc, availableYears, selectedTrendYear, yearlySummary,
+          selectedChartType, trendChartRef,
+          templateIncomeItems, templateExpenseItems, toggleTemplatePayer,
+          monthlyModal, openMonthlyModal, submitMonthlyModal, deleteMonthlyFromModal, togglePayer, resetToTemplate,
+          poolModal, openPoolModal, onAdvancePayerChange, submitPoolModal, deletePoolFromModal, markSettled,
+          templateModal, openTemplateModal, submitTemplateModal, deleteTemplateFromModal,
+          firebaseUrl, firebaseStatus, saveFirebaseUrl, syncDataFromFirebase, uploadDataToFirebase, downloadBackupJson,
+          authUser, authEmail, authPassword, authError, isAuthLoading, handleLogin, handleLogout
         };
       }
     }).mount('#app');
   </script>
 
-  <!-- Service Worker登録 -->
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js')
