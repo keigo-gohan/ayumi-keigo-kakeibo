@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kakeibo-couple-v4';
+const CACHE_NAME = 'kakeibo-couple-v5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

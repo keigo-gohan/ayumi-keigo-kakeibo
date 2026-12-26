@@ -949,8 +949,13 @@
             <div :style="{ width: pctOf(Math.max(baseSavingsUnusable, 0), Math.max(baseSavingsUsable, 0) + Math.max(baseSavingsUnusable, 0)) + '%', background: 'var(--unusable)' }"></div>
           </div>
           <div class="pair-inline num">
-            <span class="legend-item"><span class="swatch" style="background: var(--usable)"></span>使用可 <b>¥{{ fmt(baseSavingsUsable) }}</b></span>
-            <span class="legend-item"><span class="swatch" style="background: var(--unusable)"></span>使用不可 <b>¥{{ fmt(baseSavingsUnusable) }}</b></span>
+            <span class="legend-item"><span class="swatch" style="background: var(--usable)"></span>使用可 ({{ currentMonthRatio }}%) <b>¥{{ fmt(baseSavingsUsable) }}</b></span>
+            <span class="legend-item"><span class="swatch" style="background: var(--unusable)"></span>使用不可 ({{ 100 - currentMonthRatio }}%) <b>¥{{ fmt(baseSavingsUnusable) }}</b></span>
+          </div>
+          <div style="margin-top: 10px; display: flex; justify-content: flex-end">
+            <button id="edit-month-ratio-btn" type="button" class="btn sm outline" @click="openRatioModal">
+              この月の割合を変更
+            </button>
           </div>
         </section>
 
@@ -1407,11 +1412,12 @@
           </div>
 
           <div class="form-row">
-            <label for="usable-ratio">毎月の貯金のうち「使用可」に振り分ける割合（%）</label>
+            <label for="usable-ratio">新規月の標準割合（初期値 %）</label>
             <div style="display: flex; align-items: center; gap: 10px">
               <input id="usable-ratio" class="field num" type="number" min="0" max="100" v-model.number="usableRatio" @change="saveSettings" style="width: 100px">
               <span class="note">使用可 {{ usableRatio }}% ／ 使用不可 {{ 100 - usableRatio }}%</span>
             </div>
+            <p class="note" style="margin-top: 2px">※各月の割合は「今月」画面から月ごとに変更できます（ここを変更しても作成済みの月の割合は変わりません）。</p>
           </div>
         </div>
       </section>
@@ -1719,6 +1725,67 @@
       </div>
     </div>
 
+    <!-- ═════════ モーダル4: 月ごとの貯金振分割合の変更 ═════════ -->
+    <div v-if="ratioModal.open" class="sheet-backdrop" @click.self="ratioModal.open = false">
+      <div class="modal-sheet">
+        <div class="modal-head">
+          <h2>{{ monthLabel }} の貯金振分割合</h2>
+          <button class="icon-btn" @click="ratioModal.open = false" aria-label="閉じる">✕</button>
+        </div>
+        <form @submit.prevent="submitRatioModal" class="form-stack">
+          <div class="form-row">
+            <label>よく使う割合</label>
+            <div class="choice-group num">
+              <button
+                v-for="p in RATIO_PRESETS"
+                :key="p"
+                type="button"
+                :class="{ on: Number(ratioModal.ratio) === p }"
+                @click="ratioModal.ratio = p"
+              >
+                {{ p }}%
+              </button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label for="month-ratio-input">使用可に振り分ける割合（0〜100%）</label>
+            <div style="display: flex; align-items: center; gap: 10px">
+              <input
+                id="month-ratio-input"
+                class="field num"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                max="100"
+                v-model.number="ratioModal.ratio"
+                style="width: 110px"
+                required
+              >
+              <span class="note num">
+                使用可 {{ clampRatio(ratioModal.ratio) }}% ／ 使用不可 {{ 100 - clampRatio(ratioModal.ratio) }}%
+              </span>
+            </div>
+          </div>
+
+          <div style="padding: 10px 12px; background: var(--surface); border-left: 3px solid var(--usable)" class="num">
+            <div class="note" style="margin-bottom: 4px">{{ monthLabel }} の月次貯金 ¥{{ fmt(baseSavings) }} の振分プレビュー</div>
+            <div class="pair-inline">
+              <span>使用可: <b>¥{{ fmt(ratioPreviewUsable) }}</b></span>
+              <span>使用不可: <b>¥{{ fmt(ratioPreviewUnusable) }}</b></span>
+            </div>
+          </div>
+
+          <div class="modal-foot">
+            <div class="modal-foot-right">
+              <button type="button" class="btn sub" @click="ratioModal.open = false">キャンセル</button>
+              <button id="ratio-save-btn" type="submit" class="btn">この月の割合を保存</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
   </div>
 
   <script>
@@ -1752,6 +1819,7 @@
 
     const CATEGORIES = ['共用費', '必要経費', 'サブスク', '投資', 'その他'];
     const CATEGORY_COLORS = ['#c89b6d', '#7fa1b2', '#ae859d', '#8eab7c', '#7a7169'];
+    const RATIO_PRESETS = [0, 20, 30, 40, 50, 60, 100];
 
     const todayStr = () => {
       const d = new Date();
@@ -1807,8 +1875,16 @@
         const templateModal = ref({
           open: false, id: null, type: 'expense', title: '', amount: null, category: '共用費', payer: '共通'
         });
+        const ratioModal = ref({
+          open: false, ratio: 40
+        });
 
         // ── ヘルパー ──
+        const clampRatio = (val) => {
+          const n = Number(val);
+          if (!Number.isFinite(n)) return 0;
+          return Math.min(100, Math.max(0, Math.round(n)));
+        };
         const fmt = (n) => (Number(n) || 0).toLocaleString();
         const fmtMan = (n) => {
           const v = (Number(n) || 0) / 10000;
@@ -1936,6 +2012,33 @@
             })
         );
 
+        // ── 月ごとの貯金振分割合 ──
+        const monthRatioMap = computed(() => {
+          const map = {};
+          allRecords.value.forEach(r => {
+            if (r.type === 'month_setting' && r.title === 'usable_ratio' && r.date) {
+              const m = String(r.date).substring(0, 7);
+              if (/^\d{4}-\d{2}$/.test(m)) {
+                const raw = (r.payer !== undefined && r.payer !== '') ? Number(r.payer) : Number(r.amount);
+                if (Number.isFinite(raw)) {
+                  map[m] = clampRatio(raw);
+                }
+              }
+            }
+          });
+          return map;
+        });
+
+        const getRatioForMonth = (month) => {
+          if (Object.prototype.hasOwnProperty.call(monthRatioMap.value, month)) {
+            return monthRatioMap.value[month];
+          }
+          const fallback = Number(usableRatio.value);
+          return Number.isFinite(fallback) ? clampRatio(fallback) : 40;
+        };
+
+        const currentMonthRatio = computed(() => getRatioForMonth(selectedMonth.value));
+
         // ── 今月の収支計算（純粋な月次のみ） ──
         const totalIncome = computed(() => incomeItems.value.reduce((s, i) => s + (Number(i.amount) || 0), 0));
         const commonSum = computed(() => expenseItems.value.filter(i => i.payer === '共通').reduce((s, i) => s + (Number(i.amount) || 0), 0));
@@ -1947,8 +2050,13 @@
         const expenseRawTotal = computed(() => expenseItems.value.reduce((s, i) => s + (Number(i.amount) || 0), 0));
 
         const baseSavings = computed(() => totalIncome.value - totalExpense.value);
-        const baseSavingsUsable = computed(() => Math.round((baseSavings.value * (usableRatio.value / 100)) / 1000) * 1000);
+        const baseSavingsUsable = computed(() => Math.round((baseSavings.value * (currentMonthRatio.value / 100)) / 1000) * 1000);
         const baseSavingsUnusable = computed(() => baseSavings.value - baseSavingsUsable.value);
+
+        const ratioPreviewUsable = computed(() =>
+          Math.round((baseSavings.value * (clampRatio(ratioModal.value.ratio) / 100)) / 1000) * 1000
+        );
+        const ratioPreviewUnusable = computed(() => baseSavings.value - ratioPreviewUsable.value);
 
         const flowSegments = computed(() => {
           const rest = Math.max(0, baseSavings.value);
@@ -1986,6 +2094,7 @@
           const grouped = {};
           allRecords.value.forEach(item => {
             if (!item.date || item.date === 'template' || item.date === 'settings') return;
+            if (item.type === 'month_setting' || item.type === 'setting') return;
             const month = String(item.date).substring(0, 7);
             if (!/^\d{4}-\d{2}$/.test(month)) return;
 
@@ -2028,9 +2137,6 @@
             }
           });
 
-          const ratio = Number(usableRatio.value);
-          const validRatio = Number.isFinite(ratio) ? ratio : 40;
-
           const sorted = Object.values(grouped).sort((a, b) => a.month.localeCompare(b.month));
 
           let runningUsable = 0;
@@ -2038,11 +2144,12 @@
           let runningCarryover = 0;
 
           return sorted.map(m => {
+            const mRatio = getRatioForMonth(m.month);
             const kShare = Math.ceil(m.keigoSum / 1000) * 1000;
             const mShare = Math.ceil(m.mayumiSum / 1000) * 1000;
             const exp = kShare + mShare + m.commonSum;
             const base = m.hasMonthly ? (m.income - exp) : 0;
-            const bUsable = m.hasMonthly ? Math.round((base * (validRatio / 100)) / 1000) * 1000 : 0;
+            const bUsable = m.hasMonthly ? Math.round((base * (mRatio / 100)) / 1000) * 1000 : 0;
             const bUnusable = m.hasMonthly ? (base - bUsable) : 0;
 
             const deltaUsable = bUsable + m.carryoverUsable + m.extraIncomeUsable - m.extraExpenseUsable;
@@ -2328,11 +2435,65 @@
           setTheme(theme.value === 'dark' ? 'light' : 'dark');
         };
 
-        // ── 設定の保存 ──
+        // ── 月別割合の保存 ──
+        const saveMonthRatio = async (month, ratioVal) => {
+          const clean = clampRatio(ratioVal);
+          const existing = allRecords.value.find(
+            r => r.type === 'month_setting' && r.title === 'usable_ratio' && String(r.date).startsWith(month)
+          );
+          const payload = {
+            type: 'month_setting',
+            category: '月別設定',
+            title: 'usable_ratio',
+            date: `${month}-01`,
+            payer: String(clean),
+            amount: clean
+          };
+          if (existing) {
+            await db.from('records').update(payload).eq('id', existing.id);
+            const idx = allRecords.value.findIndex(r => r.id === existing.id);
+            if (idx !== -1) allRecords.value[idx] = normalizeRecord({ ...allRecords.value[idx], ...payload });
+          } else {
+            const { data } = await db.from('records').insert([payload]).select();
+            if (data && data[0]) allRecords.value.push(normalizeRecord(data[0]));
+          }
+        };
+
+        const openRatioModal = () => {
+          ratioModal.value = {
+            open: true,
+            ratio: currentMonthRatio.value
+          };
+        };
+
+        const submitRatioModal = async () => {
+          await saveMonthRatio(selectedMonth.value, ratioModal.value.ratio);
+          ratioModal.value.open = false;
+        };
+
+        // ── 設定の保存（標準割合変更時、既存月の割合は変更前の値で固定して保護） ──
         const saveSettings = async () => {
-          const cleanRatio = Math.min(100, Math.max(0, Number(usableRatio.value) || 0));
+          const cleanRatio = clampRatio(usableRatio.value);
           usableRatio.value = cleanRatio;
           const existing = allRecords.value.find(r => r.date === 'settings' && r.title === 'app_settings');
+          const prevRatioRaw = existing && existing.payer !== undefined && existing.payer !== '' ? Number(existing.payer) : cleanRatio;
+          const prevRatio = Number.isFinite(prevRatioRaw) ? clampRatio(prevRatioRaw) : cleanRatio;
+
+          if (prevRatio !== cleanRatio) {
+            const existingMonths = new Set();
+            allRecords.value.forEach(r => {
+              if (r.date && (r.type === 'income' || r.type === 'expense')) {
+                const m = String(r.date).substring(0, 7);
+                if (/^\d{4}-\d{2}$/.test(m)) existingMonths.add(m);
+              }
+            });
+            for (const m of existingMonths) {
+              if (!Object.prototype.hasOwnProperty.call(monthRatioMap.value, m)) {
+                await saveMonthRatio(m, prevRatio);
+              }
+            }
+          }
+
           const payload = {
             category: targetName.value || '目標',
             amount: Number(targetAmount.value) || 0,
@@ -2393,6 +2554,10 @@
             const idx = allRecords.value.findIndex(r => r.id === m.id);
             if (idx !== -1) allRecords.value[idx] = normalizeRecord({ ...allRecords.value[idx], ...recordData });
           } else {
+            const targetMonth = String(recordData.date).substring(0, 7);
+            if (/^\d{4}-\d{2}$/.test(targetMonth) && !Object.prototype.hasOwnProperty.call(monthRatioMap.value, targetMonth)) {
+              await saveMonthRatio(targetMonth, getRatioForMonth(targetMonth));
+            }
             const { data } = await db.from('records').insert([recordData]).select();
             if (data && data[0]) allRecords.value.push(normalizeRecord(data[0]));
           }
@@ -2429,6 +2594,9 @@
           );
 
           if (templateItems.value.length > 0) {
+            if (!Object.prototype.hasOwnProperty.call(monthRatioMap.value, selectedMonth.value)) {
+              await saveMonthRatio(selectedMonth.value, getRatioForMonth(selectedMonth.value));
+            }
             const newPayloads = templateItems.value.map(t => ({
               type: t.type,
               category: t.category,
@@ -2692,7 +2860,7 @@
         });
 
         return {
-          CATEGORIES, fmt, fmtMan, pctOf, payerClass, isAdvancePayer, poolTypeLabel, formatDateLabel,
+          CATEGORIES, RATIO_PRESETS, clampRatio, fmt, fmtMan, pctOf, payerClass, isAdvancePayer, poolTypeLabel, formatDateLabel,
           selectedMonth, monthLabel, shiftMonth, jumpToMonth,
           currentScreen, switchScreen, toggleSettings, closeSettings,
           detailTab, settingsTab, templateSubTab,
@@ -2700,7 +2868,8 @@
           monthItems, incomeItems, expenseItems, expenseGroups, categoryBreakdown,
           totalIncome, totalExpense, expenseRawTotal, commonSum,
           keigoSum, mayumiSum, keigoShare, mayumiShare,
-          baseSavings, baseSavingsUsable, baseSavingsUnusable, flowSegments,
+          currentMonthRatio, baseSavings, baseSavingsUsable, baseSavingsUnusable, flowSegments,
+          ratioModal, openRatioModal, submitRatioModal, ratioPreviewUsable, ratioPreviewUnusable,
           targetName, targetAmount, usableRatio, saveSettings, progressPercent,
           cumMonthlyUsable, cumMonthlyUnusable,
           carryoverUsableTotal, carryoverUnusableTotal,
